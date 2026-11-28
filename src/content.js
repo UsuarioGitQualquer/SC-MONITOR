@@ -70,6 +70,36 @@
     persistCurrentState();
     render();
   };
+  window.__scmSetUserClassification = function (
+    username,
+    classification,
+    onComplete = () => {},
+  ) {
+    const cleanUsername = String(username || "").trim();
+    if (
+      !cleanUsername ||
+      !["", "whitelist", "blacklist"].includes(classification)
+    ) {
+      onComplete({ ok: false, error: "Usuário ou classificação inválidos." });
+      return;
+    }
+
+    state.userClassifications = userClassifications.setUserClassification(
+      state.userClassifications,
+      cleanUsername,
+      classification,
+    );
+    render();
+    persistCurrentState((result) => {
+      if (result?.ok === false) {
+        console.error("[SC Monitor] Não foi possível persistir a classificação do usuário.", result.error);
+      }
+      onComplete({
+        ok: result?.ok !== false,
+        error: result?.error?.message || result?.error || "",
+      });
+    });
+  };
 
   let core;
   let persistence;
@@ -82,6 +112,8 @@
   let localization;
   let offlineMonitor;
   let chatActivity;
+  let userBehavior;
+  let userClassifications;
   try {
     [
       core,
@@ -95,6 +127,8 @@
       localization,
       offlineMonitor,
       chatActivity,
+      userBehavior,
+      userClassifications,
     ] = await Promise.all([
       import(chrome.runtime.getURL("src/core/state.js")),
       import(chrome.runtime.getURL("src/core/persistence.js")),
@@ -107,6 +141,8 @@
       import(chrome.runtime.getURL("src/utils/i18n.js")),
       import(chrome.runtime.getURL("src/core/offline-monitor.js")),
       import(chrome.runtime.getURL("src/core/chat-activity.js")),
+      import(chrome.runtime.getURL("src/core/user-behavior.js")),
+      import(chrome.runtime.getURL("src/core/user-classifications.js")),
     ]);
     await localization.initializeLocalization();
     localization.watchExtensionUi();
@@ -115,6 +151,7 @@
     window.__scmLoading = false;
     window.__stripchatMonitorLoaded = false;
     delete window.__scmDismissBot;
+    delete window.__scmSetUserClassification;
     console.error("[SC Monitor] Não foi possível carregar os módulos:", error);
     return;
   }
@@ -137,6 +174,8 @@
     recalculateTotalTokens,
     pruneUserRecords,
   } = core;
+  const { assessUserBehavior } = userBehavior;
+  const { setUserClassification } = userClassifications;
 
   const {
     saveToGlobalHistory,
@@ -895,14 +934,14 @@
     gStats.totalTokens = state.totalTokens || 0;
 
     const todayBucket = ensureDailyBucket(localDateKey());
-    todayBucket.peakViewers = Math.max(todayBucket.peakViewers || 0, state.peakViewers || 0);
-    todayBucket.peakViewersDay = Math.max(todayBucket.peakViewersDay || 0, state.peakViewers || 0);
+    const currentViewers = Number(state.currentViewers) || 0;
+    todayBucket.peakViewers = Math.max(todayBucket.peakViewers || 0, currentViewers);
+    todayBucket.peakViewersDay = Math.max(todayBucket.peakViewersDay || 0, currentViewers);
     todayBucket.avgViewers = state.avgViewers || 0;
 
     if (isSampleTick) {
       gStats.samplesCount = (gStats.samplesCount || 0) + 1;
 
-      const currentViewers = Number(state.currentViewers) || 0;
       state._sessionViewerSum = (Number(state._sessionViewerSum) || 0) + currentViewers;
       state._sessionViewerSamplesCount = (Number(state._sessionViewerSamplesCount) || 0) + 1;
       state.avgViewers = Math.round(state._sessionViewerSum / state._sessionViewerSamplesCount);
@@ -1286,29 +1325,34 @@
   function detectSuspectBots() {
     if (isRoomOfflineNow()) {
       state.suspectBots = [];
+      state.behavioralAlerts = [];
       return [];
     }
 
     const nowTime = Date.now();
-    const TEST_TIME_MS = 20 * 60 * 1000;
     const suspects = [];
-    const botPattern = /^(user|guest|bot|anon|player)\d+|_?\d{5,}$/i;
+    const behavioralAlerts = [];
 
     if (!state.users) return [];
     if (!state.suspectBotHistory || typeof state.suspectBotHistory !== "object") {
       state.suspectBotHistory = {};
     }
+    if (!state.behavioralAlertHistory || typeof state.behavioralAlertHistory !== "object") {
+      state.behavioralAlertHistory = {};
+    }
     const dayKeyForPrune = localDateKey();
-    Object.entries(state.suspectBotHistory).forEach(([historyKey, entry]) => {
-      if (!entry?.lastSeenDay) {
-        delete state.suspectBotHistory[historyKey];
-        return;
-      }
-      const lastSeen = new Date(`${entry.lastSeenDay}T12:00:00`);
-      const current = new Date(`${dayKeyForPrune}T12:00:00`);
-      if (Math.floor((current - lastSeen) / 86400000) > 30) {
-        delete state.suspectBotHistory[historyKey];
-      }
+    [state.suspectBotHistory, state.behavioralAlertHistory].forEach((history) => {
+      Object.entries(history).forEach(([historyKey, entry]) => {
+        if (!entry?.lastSeenDay) {
+          delete history[historyKey];
+          return;
+        }
+        const lastSeen = new Date(`${entry.lastSeenDay}T12:00:00`);
+        const current = new Date(`${dayKeyForPrune}T12:00:00`);
+        if (Math.floor((current - lastSeen) / 86400000) > 30) {
+          delete history[historyKey];
+        }
+      });
     });
     if (!Array.isArray(state.dismissedSuspectBots)) state.dismissedSuspectBots = [];
     state.dismissedSuspectBots.forEach((username) => dismissedBots.add(String(username).toLowerCase()));
@@ -1316,7 +1360,6 @@
     for (const [username, user] of Object.entries(state.users)) {
       if (!user) continue;
 
-      if (dismissedBots.has(username.toLowerCase())) continue;
       if (!user.isListed) continue;
 
       const visitStartedAt = Number(user._currentVisitStart);
@@ -1324,25 +1367,12 @@
         user._currentVisitStart = nowTime;
       }
 
-      const timeInRoom = nowTime - Number(user._currentVisitStart);
-      const messagesCount = Math.max(
-        0,
-        (Number(user.messages) || 0) - (Number(user._visitMessagesStart) || 0),
-      );
-      const tokensCount = Math.max(
-        0,
-        (Number(user.tokens) || 0) - (Number(user._visitTokensStart) || 0),
-      );
-      const recentActivityWindow = 30 * 1000;
-      const messagedDuringVisit =
-        Number(user._lastMessageTimestamp) >= Number(user._currentVisitStart) - recentActivityWindow;
-      const tippedDuringVisit =
-        Number(user._lastTipTimestamp) >= Number(user._currentVisitStart) - recentActivityWindow;
-
       const league = String(user.league || "grey").toLowerCase();
       const userLevel = Number(user.level || 0);
 
-      if (league !== "grey" || userLevel > 9) continue;
+      if (league === "grey" && userLevel > 9) continue;
+      const isGreyBotCandidate = league === "grey";
+      if (isGreyBotCandidate && dismissedBots.has(username.toLowerCase())) continue;
 
       if (user._lastSyncActionTime && nowTime - user._lastSyncActionTime > 30 * 60 * 1000) {
         if (user.syncExits > 0) user.syncExits--;
@@ -1352,76 +1382,58 @@
 
       const syncExitsCount = Number(user.syncExits || 0);
       const syncReturnsCount = Number(user.syncReturns || 0);
-      const totalSyncActions = syncExitsCount + syncReturnsCount;
+      const assessment = assessUserBehavior(username, user, nowTime);
+      if (!assessment) continue;
 
-      const isInactiveLongTime =
-        timeInRoom >= TEST_TIME_MS &&
-        messagesCount === 0 &&
-        tokensCount === 0 &&
-        !messagedDuringVisit &&
-        !tippedDuringVisit;
+      const dayKey = localDateKey();
+      const historyKey = username.toLowerCase();
+      const historyByUser = isGreyBotCandidate
+        ? state.suspectBotHistory
+        : state.behavioralAlertHistory;
+      const previous = historyByUser[historyKey];
+      const isConsecutive =
+        previous?.lastSeenDay &&
+        (() => {
+          const previousDate = new Date(`${previous.lastSeenDay}T12:00:00`);
+          const currentDate = new Date(`${dayKey}T12:00:00`);
+          return Math.round((currentDate - previousDate) / 86400000) === 1;
+        })();
 
-      if (isInactiveLongTime) {
-        const hasWeirdName = botPattern.test(username) || /\d{4,}/.test(username);
-        const repeatedSync = totalSyncActions >= 2;
+      const history = {
+        username,
+        firstSeenDay: previous?.firstSeenDay || dayKey,
+        lastSeenDay: dayKey,
+        occurrences: (Number(previous?.occurrences) || 0) + (previous?.lastSeenDay === dayKey ? 0 : 1),
+        consecutiveDays: isConsecutive ? (Number(previous?.consecutiveDays) || 0) + 1 : 1,
+        bestScore: Math.max(Number(previous?.bestScore) || 0, assessment.suspicionScore),
+        league,
+        level: userLevel,
+      };
+      historyByUser[historyKey] = history;
 
-        let suspicionScore = 5;
-        if (hasWeirdName) suspicionScore += 35;
-        if (repeatedSync) suspicionScore += 35;
-        else if (totalSyncActions === 1) suspicionScore += 15;
-        if (timeInRoom >= 60 * 60 * 1000) suspicionScore += 10;
-
-        if (suspicionScore < 30) continue;
-
-        let levelDescription = "Alto (Inatividade prolongada)";
-        if (hasWeirdName && repeatedSync) levelDescription = "Crítico (Nome suspeito + entradas/saídas repetidas)";
-        else if (hasWeirdName) levelDescription = "Alto (Nome genérico ou numérico)";
-        else if (repeatedSync) levelDescription = "Alto (Entradas/saídas sincronizadas)";
-
-        const dayKey = localDateKey();
-        const historyKey = username.toLowerCase();
-        const previous = state.suspectBotHistory[historyKey];
-        const isConsecutive =
-          previous?.lastSeenDay &&
-          (() => {
-            const previousDate = new Date(`${previous.lastSeenDay}T12:00:00`);
-            const currentDate = new Date(`${dayKey}T12:00:00`);
-            return Math.round((currentDate - previousDate) / 86400000) === 1;
-          })();
-
-        const history = {
-          username,
-          firstSeenDay: previous?.firstSeenDay || dayKey,
-          lastSeenDay: dayKey,
-          occurrences: (Number(previous?.occurrences) || 0) + (previous?.lastSeenDay === dayKey ? 0 : 1),
-          consecutiveDays: isConsecutive ? (Number(previous?.consecutiveDays) || 0) + 1 : 1,
-          bestScore: Math.max(Number(previous?.bestScore) || 0, suspicionScore),
-          league,
-          level: userLevel,
-        };
-        state.suspectBotHistory[historyKey] = history;
-
-        suspects.push({
-          username,
-          timeInRoomMinutes: Math.max(0, Math.floor(timeInRoom / 60000)),
-          league: `${league} (Nível ${userLevel})`,
-          syncExits: syncExitsCount,
-          syncReturns: syncReturnsCount,
-          messages: messagesCount,
-          tokens: tokensCount,
-          suspicionScore,
-          suspicionLevel: levelDescription,
-          firstSeenDay: history.firstSeenDay,
-          lastSeenDay: history.lastSeenDay,
-          occurrences: history.occurrences,
-          consecutiveDays: history.consecutiveDays,
-        });
+      const alert = {
+        username,
+        ...assessment,
+        league: `${league} (Nível ${userLevel})`,
+        firstSeenDay: history.firstSeenDay,
+        lastSeenDay: history.lastSeenDay,
+        occurrences: history.occurrences,
+        consecutiveDays: history.consecutiveDays,
+      };
+      if (isGreyBotCandidate) {
+        suspects.push(alert);
+      } else {
+        behavioralAlerts.push(alert);
       }
     }
 
     suspects.sort((a, b) => b.suspicionScore - a.suspicionScore);
+    behavioralAlerts.sort((a, b) => b.suspicionScore - a.suspicionScore);
     state.suspectBots = suspects;
-    ensureDailyBucket(localDateKey()).suspectBots = suspects.map((suspect) => ({ ...suspect }));
+    state.behavioralAlerts = behavioralAlerts;
+    const daily = ensureDailyBucket(localDateKey());
+    daily.suspectBots = suspects.map((suspect) => ({ ...suspect }));
+    daily.behavioralAlerts = behavioralAlerts.map((alert) => ({ ...alert }));
     return suspects;
   }
 
@@ -1678,8 +1690,11 @@
       mutedUsers: [],
       mutedUsersDetails: [],
       suspectBots: [],
+      behavioralAlerts: [],
       suspectBotHistory: {},
+      behavioralAlertHistory: {},
       dismissedSuspectBots: [],
+      userClassifications: {},
       autoCollectEnabled: false,
       autoMonitorOnLive: false,
       watchedModelId: null,
@@ -1732,6 +1747,20 @@
 
     if (!Array.isArray(state.dismissedSuspectBots)) state.dismissedSuspectBots = [];
     state.dismissedSuspectBots.forEach((username) => dismissedBots.add(String(username).toLowerCase()));
+    state.userClassifications =
+      saved.userClassifications &&
+      typeof saved.userClassifications === "object" &&
+      !Array.isArray(saved.userClassifications)
+        ? saved.userClassifications
+        : {};
+    if (!Array.isArray(state.behavioralAlerts)) state.behavioralAlerts = [];
+    if (
+      !state.behavioralAlertHistory ||
+      typeof state.behavioralAlertHistory !== "object" ||
+      Array.isArray(state.behavioralAlertHistory)
+    ) {
+      state.behavioralAlertHistory = {};
+    }
 
     state.modelId = core.KEY.replace(/^scm:model:/, "");
     state.room = room;
@@ -2157,6 +2186,21 @@
         window.__scmDismissBot(String(message.username));
         sendResponse({ ok: true });
         break;
+      case "SCM_SET_USER_CLASSIFICATION":
+        if (
+          String(message.modelId || "") !== String(state.modelId || "") ||
+          !String(message.username || "").trim() ||
+          !["", "whitelist", "blacklist"].includes(message.classification)
+        ) {
+          sendResponse({ ok: false, ignored: true, error: "Modelo, usuário ou classificação inválidos." });
+          break;
+        }
+        window.__scmSetUserClassification(
+          String(message.username),
+          message.classification,
+          sendResponse,
+        );
+        return true;
       case "SCM_RESET":
         resetData(sendResponse);
         return true;

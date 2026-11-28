@@ -17,6 +17,7 @@ import { saveToGlobalHistory } from "../core/persistence.js";
 import { autoAddTodo } from "./parsers.js";
 import { checkAndModerateMessage, addMutedUser } from "./moderation.js";
 import { requestUIRefresh, UI_REFRESH } from "../core/ui-refresh.js";
+import { getChatMessageActivityKey } from "../core/chat-activity.js";
 
 const TICKET_JOIN_CORRELATION_WINDOW_MS = 15000;
 const TICKET_SHOW_JOIN_TEXT_PATTERN =
@@ -313,6 +314,12 @@ export function getMessageId(el) {
     el.getAttribute?.("data-message-id") || el.dataset?.messageId;
   if (nativeId) return String(nativeId);
   if (el.dataset?.scmId) return String(el.dataset.scmId);
+
+  const activityKey = getChatMessageActivityKey(el);
+  if (activityKey) {
+    if (el.dataset) el.dataset.scmId = activityKey;
+    return activityKey;
+  }
 
   fallbackMessageSequence++;
   const generatedId = `scm-${Date.now()}-${fallbackMessageSequence}`;

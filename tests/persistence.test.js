@@ -112,7 +112,9 @@ function resetFixture(totalTokens = 0) {
   state.capturedEvents = [];
   state.eventSummaryTotals = {};
   state.suspectBots = [];
+  state.behavioralAlerts = [];
   state.dismissedSuspectBots = [];
+  state.userClassifications = {};
   state.viewerSamples = [];
   state.userStatsSummary = { peak: {}, avg: {}, samplesCount: 0 };
   state.leagueStatsSummary = { peak: {}, avg: {}, samplesCount: 0 };
@@ -139,6 +141,60 @@ test("reports success only after all history writes finish", async () => {
     25,
   );
   assert.ok(storage.scm_rooms_history["test-model::2026-11-19"]);
+});
+
+test("does not copy the session peak into a daily audience peak", async () => {
+  resetFixture();
+  state.peakViewers = 227;
+  state.currentViewers = 58;
+  state.dailyBuckets[TEST_DAY].peakViewers = 58;
+  state.dailyBuckets[TEST_DAY].peakViewersDay = 58;
+
+  const result = await save();
+
+  assert.equal(result.ok, true);
+  assert.equal(
+    storage[`scm:model:test-model:daily:${TEST_DAY}`].peakViewersDay,
+    58,
+  );
+  assert.equal(
+    storage.scm_rooms_history[`test-model::${TEST_DAY}`].peakViewers,
+    58,
+  );
+});
+
+test("persists manual user classifications in the model snapshot", async () => {
+  resetFixture();
+  state.userClassifications = {
+    "user:trusted": "whitelist",
+    "user:review": "blacklist",
+  };
+
+  const result = await save();
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    storage["scm:model:test-model"].userClassifications,
+    state.userClassifications,
+  );
+});
+
+test("persists behavioral alerts in the daily report bucket", async () => {
+  resetFixture();
+  const alert = {
+    username: "KnownSilverUser",
+    suspicionScore: 50,
+    league: "silver (Nível 15)",
+  };
+  state.behavioralAlerts = [alert];
+
+  const result = await save();
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    storage[`scm:model:test-model:daily:${TEST_DAY}`].behavioralAlerts,
+    [alert],
+  );
 });
 
 test("persists captured events in the daily bucket without a duplicate top-level list", async () => {

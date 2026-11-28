@@ -474,9 +474,23 @@ export const LEAGUE_CHART_ITEMS = [
   { key: "legend", label: "Lendária", color: "#ff7b00" },
 ];
 
+function getShowTipCategory(itemName = "", itemType = "") {
+  const combined = `${String(itemName)} ${String(itemType)}`.toLowerCase();
+  const normalized = combined.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/gorjeta.*show\s+privado|private\s+show\s+tip/.test(normalized)) {
+    return "Gorjeta no show privado";
+  }
+  if (/gorjeta.*show\s+exclusivo|exclusive\s+show\s+tip/.test(normalized)) {
+    return "Gorjeta para o show exclusivo";
+  }
+  return "";
+}
+
 export function classifyGainType(itemName = "", itemType = "") {
   const combined = `${String(itemName)} ${String(itemType)}`.toLowerCase();
   const normalized = combined.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const showTipCategory = getShowTipCategory(itemName, itemType);
+  if (showTipCategory) return showTipCategory;
   if (/compra de conteudo|compra de contenido|content purchase|bought content/.test(normalized)) {
     return "Compra de Conteúdo";
   }
@@ -622,8 +636,13 @@ export function hasAudienceConversionStats(stats) {
 
 function normalizeCapturedTip(event) {
   if (!event || typeof event !== "object") return null;
-  if (event.manualEntry === true) return null;
-  const tokens = Math.max(0, Number(event.price ?? event.tokens) || 0);
+  const showTipCategory = getShowTipCategory(event.item, event.type);
+  if (event.manualEntry === true && !showTipCategory) return null;
+  if (isCapturedShowOrTicket(event) && !showTipCategory) return null;
+  const rawTokens = event.manualEntry === true
+    ? event.manualAmount
+    : event.price ?? event.tokens;
+  const tokens = Math.max(0, Number(rawTokens) || 0);
   const username = String(event.username || event.user || "").trim();
   if (tokens <= 0 || !username) return null;
 
@@ -634,7 +653,7 @@ function normalizeCapturedTip(event) {
     ? "Roleta"
     : event.menuOption
       ? "Menu"
-      : classifyGainType(item, event.type);
+      : showTipCategory || classifyGainType(item, event.type);
   return {
     username,
     tokens,
@@ -838,6 +857,7 @@ export function buildDailyShowStats(daily = {}) {
       }
       return;
     }
+    if (getShowTipCategory(item, type)) return;
 
     const showType = /show em grupo/.test(combined)
       ? "group"

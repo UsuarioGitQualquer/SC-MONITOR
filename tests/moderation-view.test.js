@@ -4,6 +4,7 @@ import {
   buildModerationLogRows,
   buildModerationTagsHtml,
   buildMutedUserRows,
+  filterMutedUsersByDate,
   buildSuspectBotRows,
 } from "../src/ui/moderation/moderation-view.js";
 
@@ -33,6 +34,20 @@ test("renders muted users newest-first and preserves original removal indexes", 
   assert.ok(html.indexOf("Newer") < html.indexOf("Older"));
   assert.match(html, /data-index="1"/);
   assert.match(html, /data-index="0"/);
+});
+
+test("filters muted users to the selected current date and deleted records", () => {
+  const deletedTimestamp = Date.parse("2026-11-27T13:00:00-03:00");
+  const muted = filterMutedUsersByDate([
+    { username: "Today", mutedBy: "Moderator", timestamp: Date.parse("2026-11-27T12:00:00-03:00") },
+    { username: "Yesterday", mutedBy: "Moderator", timestamp: Date.parse("2026-11-26T12:00:00-03:00") },
+    { username: "Deleted", mutedBy: "Moderator", timestamp: deletedTimestamp },
+  ], "2026-11-27", [`deleted|${deletedTimestamp}`]);
+
+  assert.equal(muted.length, 1);
+  assert.equal(muted.some((item) => item.username === "Today"), true);
+  assert.equal(muted.some((item) => item.username === "Yesterday"), false);
+  assert.equal(muted.some((item) => item.username === "Deleted"), false);
 });
 
 test("renders moderation logs newest-first with stable removal IDs", () => {

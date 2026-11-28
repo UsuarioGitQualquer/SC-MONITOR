@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildDailyFlowMinuteRows,
   buildDayTimeBars,
   buildTimeBucketBars,
   getAdaptiveTimeStep,
@@ -68,6 +69,26 @@ test("builds token charts with the selected one- and twenty-minute intervals", (
       { label: "10:00", value: 10 },
       { label: "10:20", value: 7 },
     ],
+  );
+});
+
+test("does not fill minute charts using cumulative live tokens from the previous day", () => {
+  const rows = buildDailyFlowMinuteRows({
+    dayStartTokens: 1867,
+    dailyTokens: 1992,
+    totalTokensDay: 3163,
+    minuteBuckets: {
+      "00:10": { minute: "00:10", tokens: 1992 },
+    },
+  }, null, 3859);
+
+  assert.equal(
+    rows.reduce((total, row) => total + row.tokens, 0),
+    1992,
+  );
+  assert.equal(
+    rows.reduce((total, row) => total + (Number(row.unassignedTokens) || 0), 0),
+    0,
   );
 });
 

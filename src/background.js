@@ -1324,6 +1324,55 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "SCM_SET_USER_CLASSIFICATION") return false;
+  if (!isReportsPage(sender)) {
+    sendResponse({ ok: false, error: "Solicitação não autorizada." });
+    return false;
+  }
+
+  const modelId = String(message.modelId || "").trim();
+  const username = String(message.username || "").trim();
+  const classification = message.classification;
+  if (
+    !modelId ||
+    !username ||
+    !["", "whitelist", "blacklist"].includes(classification)
+  ) {
+    sendResponse({ ok: false, error: "Modelo, usuário ou classificação inválidos." });
+    return false;
+  }
+
+  queryStripchatTabs().then(async (tabs) => {
+    const results = await Promise.all(tabs.map(async (tab) => {
+      try {
+        return await sendTabMessage(tab.id, {
+          type: "SCM_SET_USER_CLASSIFICATION",
+          modelId,
+          username,
+          classification,
+        });
+      } catch (error) {
+        console.warn(
+          `[SC Monitor] Não foi possível atualizar a aba ${tab.id} ao classificar ${username}:`,
+          error,
+        );
+        return null;
+      }
+    }));
+    sendResponse({
+      ok: true,
+      notifiedTabs: results.filter((result) => result?.ok && !result.ignored).length,
+      warning: results.some((result) => result === null || (result && !result.ok && !result.ignored))
+        ? " Algumas abas monitoradas não puderam ser sincronizadas."
+        : "",
+    });
+  }).catch((error) => {
+    sendResponse({ ok: false, error: error.message });
+  });
+  return true;
+});
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.action.setIcon({ imageData: createDefaultIcon() }, () => {
     if (chrome.runtime.lastError) {

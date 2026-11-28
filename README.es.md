@@ -1,4 +1,4 @@
-SC MONITOR - VERSIÓN 5.0.3
+SC MONITOR - VERSIÓN 5.1.0
 ========================================================================
 
        Panel local de audiencia, chat, propinas, metas y moderación
@@ -8,13 +8,36 @@ SC MONITOR - VERSIÓN 5.0.3
 
 SC Monitor es una extensión para navegadores Chromium que supervisa en
 tiempo real la actividad de las salas de Stripchat. Los datos se procesan y
-se guardan localmente en el navegador. La versión 5.0.3 mejora la detección
-del estado sin conexión y de la actividad del chat para cerrar las sesiones
-desconectadas tras dos minutos sin mensajes reales nuevos, sin que los avisos
-automáticos o los cambios en mensajes antiguos reinicien la espera. Mantiene
-las mejoras de la versión 5.0: estabilidad de los datos durante transmisiones
-largas y análisis con mapas de calor, eficiencia de audiencia, interacción por
-liga y una cronología de metas y shows.
+se guardan localmente en el navegador. La versión 5.1.0 amplía los informes y
+las funciones de seguridad con alertas heurísticas de comportamiento atípico,
+listas manuales de usuarios y registros de moderación agrupados por usuario.
+También mejora los gráficos conjuntos de ganancias y audiencia. Mantiene la
+detección sin conexión de la versión 5.0.3 y las funciones analíticas de la 5.0.
+
+
+------------------------------------------------------------------------
+📌 NOVEDADES DE LA VERSIÓN 5.1.0
+------------------------------------------------------------------------
+
+INFORMES Y SEGURIDAD CENTRADOS EN EL USUARIO
+
+   - Los informes por período de dos o más días muestran las ganancias diarias
+     en tokens y el promedio de espectadores en un gráfico de ancho completo.
+     La cronología horaria de eventos y moderación usa una escala común para
+     comparar las barras.
+
+   - Los usuarios silenciados y los registros de moderación aparecen en una
+     sola tarjeta, agrupados por usuario. Los detalles se expanden por persona
+     y se indica el silenciamiento automático cuando quedó confirmado.
+
+   - Las clasificaciones manuales permiten organizar usuarios en una lista
+     blanca o negra, desde la lista de usuarios y los informes. Son marcas
+     para organizar y revisar; no prueban comportamiento malicioso.
+
+   - Las alertas heurísticas destacan comportamientos atípicos, como una
+     presencia prolongada sin mensajes ni tokens combinada con nombres
+     genéricos o entradas y salidas sincronizadas. Son señales para revisar,
+     no pruebas de bots o grabación.
 
 
 ------------------------------------------------------------------------
@@ -93,6 +116,15 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      inferior), patrones numéricos o genéricos en los nombres de usuario y
      salidas/regresos sincronizados durante shows restringidos.
 
+   - Las alertas de comportamiento atípico también evalúan usuarios fuera de
+     las cuentas grises tras una presencia prolongada sin mensajes ni tokens,
+     considerando patrones de nombres y entradas o salidas sincronizadas. Son
+     heurísticas para revisar, no confirmaciones de bots.
+
+   - La lista blanca y la lista negra son clasificaciones manuales por
+     usuario para organizar y revisar. No prueban grabación ni comportamiento
+     malicioso.
+
 
 5. PANELES ANALÍTICOS (SESIÓN ACTIVA Y RESUMEN DIARIO)
 
@@ -157,11 +189,12 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      (.user-muted-message), registrando al autor, al moderador y el mensaje
      capturado más reciente.
 
-   - La pestaña Moderación muestra los mensajes moderados del día actual. El
-     Informe conserva el historial de otros días, incluidos los mensajes de
-     usuarios silenciados. En los informes por período se pueden eliminar los
-     detalles de un usuario silenciado solo del período seleccionado, sin
-     cambiar los totales agregados.
+   - La pestaña Moderación muestra los mensajes moderados del día actual. En
+     los informes, los usuarios silenciados y los registros de moderación se
+     agrupan por usuario, con detalles desplegables e indicación de
+     silenciamiento automático cuando se confirma. En los informes por
+     período se pueden eliminar detalles del período seleccionado sin cambiar
+     los totales agregados.
 
 
 8. CONTROL DEL TIEMPO E INTERFAZ FLOTANTE
@@ -309,11 +342,6 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      informes por período, los usuarios recurrentes se cuentan por día, así
      que una misma persona puede aparecer en varios días.
 
-   - Los informes diarios y por período muestran la conversión de usuarios
-     nuevos y recurrentes en donantes cuando hay datos completos. En los
-     informes por período, los usuarios recurrentes se cuentan por día, así
-     que una misma persona puede aparecer en varios días.
-
    - Para validar el total del rey, se conserva el valor del sitio hasta que
      coincida con la suma de las propinas capturadas en el chat; después de
      confirmarlo, el informe sigue la suma del chat. Si el límite para
@@ -358,9 +386,9 @@ PESTAÑAS
    - 👥 Usuarios: presenta las cifras de audiencia, usuarios nuevos y
      recurrentes, ligas, el gráfico de usuarios listados y la lista de
      usuarios con tokens, propinas y mensajes. Los filtros permiten ver a
-     todos, los nuevos o los recurrentes. También muestra espectadores
-     sospechosos según criterios heurísticos; esto no confirma que una cuenta
-     sea un bot.
+     todos, los nuevos o los recurrentes. También permite clasificar
+     manualmente en lista blanca/negra y muestra alertas heurísticas de
+     comportamiento atípico; no confirma que una cuenta sea un bot.
 
    - 💰 Eventos: reúne los eventos capturados, como propinas, compras de
      contenido, menú, metas y shows. Los filtros separan todos los eventos,
@@ -436,7 +464,7 @@ CONTROLES DEL PANEL
 ```text
 site_monitor/
 
-├── manifest.json            # Configuración de la extensión Chromium Manifest V3 (v5.0.3)
+├── manifest.json            # Configuración de la extensión Chromium Manifest V3 (v5.1.0)
 ├── README.md                # Documentación principal del proyecto
 ├── README.en.md             # Documentación en inglés
 ├── README.es.md             # Documentación en español
@@ -458,7 +486,9 @@ site_monitor/
 │   │   ├── chat-activity.js # Detección de mensajes reales nuevos en el chat
 │   │   ├── offline-monitor.js # Detección del estado sin conexión y parada automática
 │   │   ├── storage.js       # Interfaz de almacenamiento mediante el service worker
-│   │   └── ui-refresh.js   # Actualizaciones de interfaz separadas de los módulos de dominio
+│   │   ├── ui-refresh.js   # Actualizaciones de interfaz separadas de los módulos de dominio
+│   │   ├── user-behavior.js # Heurísticas de comportamiento atípico
+│   │   └── user-classifications.js # Clasificaciones manuales por usuario
 │   ├── modules/
 │   │   ├── auto-collector.js # Alternancia de pestañas y ciclo de recolección automática
 │   │   ├── events.js        # Lectura de mensajes, propinas, plugins y shows
@@ -470,7 +500,6 @@ site_monitor/
 │   │   ├── panel-report-controller.js # Estado e integración de la pestaña Informe
 │   │   ├── panel-report-workspace.js # Carga y renderiza informes en el panel
 │   │   ├── panel-report-controls.js # Controles y selectores de la pestaña Informe
-│   │   ├── report-view-state.js # Estado de filtros y vista de informes
 │   │   ├── donor-utils.js    # Utilidades para identificar donantes
 │   │   ├── manual-entry-draft.js # Borradores de ganancias manuales
 │   │   ├── manual-entry-storage.js # Almacenamiento de ganancias manuales
@@ -511,7 +540,8 @@ PRUEBAS DE REGRESIÓN
      de terceros.
    - La suite cubre almacenamiento y copias de seguridad, persistencia,
      informes, captura de eventos, actividad del chat, monitoreo sin conexión,
-     historial del rey y cambio de tamaño del panel.
+     comportamiento y clasificación de usuarios, historial del rey y cambio
+     de tamaño del panel.
 
 
 ------------------------------------------------------------------------

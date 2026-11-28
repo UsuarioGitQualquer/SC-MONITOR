@@ -1187,10 +1187,13 @@ export function renderDailyStats() {
         ? currentBucket
         : {};
 
-    const tokensToShow =
-      Number(daily.totalTokensDay) > 0
-        ? Number(daily.totalTokensDay)
-        : Number(daily.dailyTokens) || 0;
+    const hasDailyTokens =
+      daily.dailyTokens !== undefined &&
+      daily.dailyTokens !== null &&
+      Number.isFinite(Number(daily.dailyTokens));
+    const tokensToShow = hasDailyTokens
+      ? Math.max(0, Number(daily.dailyTokens))
+      : Math.max(0, Number(daily.totalTokensDay) || 0);
     const peakToShow = Math.max(
       Number(daily.peakViewersDay) || 0,
       Number(daily.peakViewers) || 0,

@@ -309,12 +309,16 @@ function buildDailyFlowMinuteRows(daily, currentBucket, currentTotalTokens) {
   const currentDayTokens = dayStartTokens === undefined || dayStartTokens === null
     ? 0
     : Math.max(0, (Number(currentTotalTokens) || 0) - (Number(dayStartTokens) || 0));
-  const expectedTokens = Math.max(
-    Number(daily?.totalTokensDay) || 0,
-    Number(daily?.dailyTokens) || 0,
-    Number(currentBucket?.dailyTokens) || 0,
-    currentDayTokens,
-  );
+  const hasDailyTokenTotal =
+    (daily?.dailyTokens !== undefined && daily?.dailyTokens !== null) ||
+    (currentBucket?.dailyTokens !== undefined && currentBucket?.dailyTokens !== null);
+  const expectedTokens = hasDailyTokenTotal
+    ? Math.max(
+      Number(daily?.dailyTokens) || 0,
+      Number(currentBucket?.dailyTokens) || 0,
+      currentDayTokens,
+    )
+    : Math.max(Number(daily?.totalTokensDay) || 0, currentDayTokens);
   const unassignedTokens = Math.max(0, Math.round(expectedTokens - trackedTokens));
 
   if (unassignedTokens > 0) {

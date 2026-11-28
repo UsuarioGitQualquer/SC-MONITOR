@@ -147,7 +147,7 @@ function updateManualEntryForm(form) {
   const showSelect = form.querySelector('[name="showId"]');
   if (!showControl || !showSelect) return;
 
-  showControl.hidden = kind === "chat_private";
+  showControl.hidden = !["private", "exclusive"].includes(kind);
   Array.from(showSelect.options).forEach((option) => {
     if (!option.value) return;
     const visible = option.dataset.showScope === scope &&
@@ -285,9 +285,12 @@ async function saveManualEarning(form) {
   const showId = form.querySelector('[name="showId"]')?.value || "";
   const entryType = {
     chat_private: "Chat privado",
+    private_tip: "Gorjeta no show privado",
+    exclusive_tip: "Gorjeta para o show exclusivo",
     private: "Show privado",
     exclusive: "Show exclusivo",
   }[kind];
+  const isShowEntry = kind === "private" || kind === "exclusive";
 
   if (!modelId || !dateKey) throw new Error("Selecione uma modelo e um dia.");
   if (!entryType) throw new Error("Selecione um tipo de ganho válido.");
@@ -315,7 +318,7 @@ async function saveManualEarning(form) {
     if (!targetSession) throw new Error("A live selecionada não foi encontrada no armazenamento.");
   }
 
-  if (kind !== "chat_private" && showId) {
+  if (isShowEntry && showId) {
     const targetEvents = scope === "day"
       ? [...capturedEvents, ...getManualEarningEvents(daily)]
       : [
@@ -354,7 +357,9 @@ async function saveManualEarning(form) {
     type: entryType,
     item: kind === "chat_private"
       ? "Ganho manual de chat privado"
-      : `${showLabel} · ganho manual`,
+      : isShowEntry
+        ? `${showLabel} · ganho manual`
+        : entryType,
     price: amount,
     tokens: amount,
     manualAmount: amount,
@@ -363,7 +368,7 @@ async function saveManualEarning(form) {
     scope,
     ...(sessionId ? { sessionId } : {}),
     ...(showId ? { manualShowTargetId: showId } : {}),
-    ...(!showId && kind !== "chat_private"
+    ...(!showId && isShowEntry
       ? { showBoundary: "start", manualNewShow: true }
       : {}),
   };

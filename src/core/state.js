@@ -326,6 +326,7 @@ export function startOrTouchLiveSegment(dayKey = localDateKey(), nowTs = Date.no
   }
 
   const segId = state.sessionId || `live-${nowTs}`;
+  const currentGlobalTokens = Number(state.totalTokens) || 0;
   if (!bucket.liveSessions[segId]) {
     bucket.liveSessions[segId] = {
       sessionId: segId,
@@ -336,6 +337,7 @@ export function startOrTouchLiveSegment(dayKey = localDateKey(), nowTs = Date.no
       endedAt: formatTimeSp(nowTs),
       durationSeconds: 0,
       tokens: 0,
+      tokensStartBaseline: currentGlobalTokens,
       peakViewers: Number(state.currentViewers) || 0,
       viewerSum: 0,
       viewerSamples: 0,
@@ -361,11 +363,40 @@ export function startOrTouchLiveSegment(dayKey = localDateKey(), nowTs = Date.no
     Number(state._sessionPeakViewers) || 0
   );
 
-  const currentGlobalTokens = Number(state.totalTokens) || 0;
-  const sessionStartBaseline = Number(state._sessionTokensStart) || 0;
-  seg.tokens = Math.max(Number(seg.tokens) || 0, Math.max(0, currentGlobalTokens - sessionStartBaseline));
+  const segmentStartBaseline = getLiveSegmentTokensStartBaseline(dayKey, seg, currentGlobalTokens);
+  seg.tokens = Math.max(
+    Number(seg.tokens) || 0,
+    Math.max(0, currentGlobalTokens - segmentStartBaseline),
+  );
 
   return seg;
+}
+
+function getLiveSegmentTokensStartBaseline(dayKey, segment, currentGlobalTokens) {
+  const savedBaseline = Number(segment.tokensStartBaseline);
+  if (
+    segment.tokensStartBaseline !== undefined &&
+    segment.tokensStartBaseline !== null &&
+    Number.isFinite(savedBaseline) &&
+    savedBaseline >= 0
+  ) {
+    return savedBaseline;
+  }
+
+  const sessionStartedAtTs = Number(state._sessionStartedAtTs) || 0;
+  const sessionStartedToday =
+    sessionStartedAtTs > 0 && localDateKey(sessionStartedAtTs) === dayKey;
+  const bucket = state.dailyBuckets?.[dayKey];
+  const baselineValue = sessionStartedToday
+    ? state._sessionTokensStart
+    : bucket?.dayStartTokens ?? state.dailyTokenBaseline;
+  const baseline = Number.isFinite(Number(baselineValue))
+    ? Math.max(0, Number(baselineValue))
+    : currentGlobalTokens;
+
+  segment.tokensStartBaseline = baseline;
+  segment.tokens = Math.max(0, currentGlobalTokens - baseline);
+  return baseline;
 }
 
 export function closeLiveSegmentForDay(dayKey, endTs = Date.now(), forcedEndStr = null) {
@@ -380,6 +411,16 @@ export function closeLiveSegmentForDay(dayKey, endTs = Date.now(), forcedEndStr 
   seg.durationSeconds = Math.max(
     Number(seg.durationSeconds) || 0,
     Math.floor((endTs - seg.startedAtTs) / 1000)
+  );
+  const currentGlobalTokens = Number(state.totalTokens) || 0;
+  const segmentStartBaseline = getLiveSegmentTokensStartBaseline(
+    dayKey,
+    seg,
+    currentGlobalTokens,
+  );
+  seg.tokens = Math.max(
+    Number(seg.tokens) || 0,
+    Math.max(0, currentGlobalTokens - segmentStartBaseline),
   );
   seg.status = "ENCERRADA";
 }

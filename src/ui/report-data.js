@@ -7,6 +7,23 @@ import {
 
 const MAX_PERIOD_REPORT_DAYS = 400;
 
+function getDailyTokenTotal(daily, fallback = 0) {
+  const dailyTokens = Number(daily?.dailyTokens);
+  if (
+    daily?.dailyTokens !== undefined &&
+    daily?.dailyTokens !== null &&
+    Number.isFinite(dailyTokens)
+  ) {
+    return Math.max(0, dailyTokens);
+  }
+
+  const totalTokensDay = Number(daily?.totalTokensDay);
+  if (Number.isFinite(totalTokensDay) && totalTokensDay > 0) {
+    return totalTokensDay;
+  }
+  return Math.max(0, Number(fallback) || 0);
+}
+
 function formatSecondsToTimeForReportData(totalSeconds) {
   const total = Math.max(0, Math.floor(Number(totalSeconds) || 0));
   const hours = Math.floor(total / 3600);
@@ -266,8 +283,18 @@ export function mergeDailyReportBuckets(dailies = []) {
   if (sources.length === 1) return sources[0];
 
   const merged = { ...sources[sources.length - 1] };
+  merged.dailyTokens = sources.reduce((total, daily) => {
+    const dailyTokens = Number(daily.dailyTokens);
+    const hasDailyTokens =
+      daily.dailyTokens !== undefined &&
+      daily.dailyTokens !== null &&
+      Number.isFinite(dailyTokens);
+    const tokens = hasDailyTokens
+      ? dailyTokens
+      : Number(daily.totalTokensDay) || 0;
+    return total + Math.max(0, tokens);
+  }, 0);
   [
-    "dailyTokens",
     "totalTokensDay",
     "bruteDaySeconds",
     "netDaySeconds",
@@ -474,9 +501,23 @@ export const LEAGUE_CHART_ITEMS = [
   { key: "legend", label: "Lendária", color: "#ff7b00" },
 ];
 
+function getShowTipCategory(itemName = "", itemType = "") {
+  const combined = `${String(itemName)} ${String(itemType)}`.toLowerCase();
+  const normalized = combined.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/gorjeta.*show\s+privado|private\s+show\s+tip/.test(normalized)) {
+    return "Gorjeta no show privado";
+  }
+  if (/gorjeta.*show\s+exclusivo|exclusive\s+show\s+tip/.test(normalized)) {
+    return "Gorjeta para o show exclusivo";
+  }
+  return "";
+}
+
 export function classifyGainType(itemName = "", itemType = "") {
   const combined = `${String(itemName)} ${String(itemType)}`.toLowerCase();
   const normalized = combined.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const showTipCategory = getShowTipCategory(itemName, itemType);
+  if (showTipCategory) return showTipCategory;
   if (/compra de conteudo|compra de contenido|content purchase|bought content/.test(normalized)) {
     return "Compra de Conteúdo";
   }
@@ -622,8 +663,13 @@ export function hasAudienceConversionStats(stats) {
 
 function normalizeCapturedTip(event) {
   if (!event || typeof event !== "object") return null;
-  if (event.manualEntry === true) return null;
-  const tokens = Math.max(0, Number(event.price ?? event.tokens) || 0);
+  const showTipCategory = getShowTipCategory(event.item, event.type);
+  if (event.manualEntry === true && !showTipCategory) return null;
+  if (isCapturedShowOrTicket(event) && !showTipCategory) return null;
+  const rawTokens = event.manualEntry === true
+    ? event.manualAmount
+    : event.price ?? event.tokens;
+  const tokens = Math.max(0, Number(rawTokens) || 0);
   const username = String(event.username || event.user || "").trim();
   if (tokens <= 0 || !username) return null;
 
@@ -634,7 +680,7 @@ function normalizeCapturedTip(event) {
     ? "Roleta"
     : event.menuOption
       ? "Menu"
-      : classifyGainType(item, event.type);
+      : showTipCategory || classifyGainType(item, event.type);
   return {
     username,
     tokens,
@@ -838,6 +884,7 @@ export function buildDailyShowStats(daily = {}) {
       }
       return;
     }
+    if (getShowTipCategory(item, type)) return;
 
     const showType = /show em grupo/.test(combined)
       ? "group"
@@ -2006,7 +2053,7 @@ export function buildPeriodReportSummary({
       }
     });
 
-    const tokens = Math.round(Number(daily.totalTokensDay || entry?.totalTokens) || 0) +
+    const tokens = Math.round(getDailyTokenTotal(daily, entry?.totalTokens)) +
       getManualEarningTotal(manualEvents);
     const peakViewers = Math.max(
       Number(daily.peakViewersDay) || 0,
@@ -2460,11 +2507,8 @@ export function buildReportData(room, daily) {
   const dateKey = room?.dateKey || daily?.date || "";
   const manualEvents = getManualEarningEvents(daily);
 
-  const totalTokens = Math.round(
-    Number(daily?.totalTokensDay) > 0
-      ? Number(daily.totalTokensDay)
-      : Number(daily?.dailyTokens) || Number(room?.totalTokens) || 0
-  ) + getManualEarningTotal(manualEvents);
+  const totalTokens = Math.round(getDailyTokenTotal(daily, room?.totalTokens)) +
+    getManualEarningTotal(manualEvents);
 
   const peakViewers = Math.max(
     Number(daily?.peakViewersDay) || 0,

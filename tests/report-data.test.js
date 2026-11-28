@@ -328,6 +328,45 @@ test("includes manual gains in day, live, and period totals and show participant
   );
 });
 
+test("prefers daily token deltas over cumulative live-session totals in reports", () => {
+  const dateKey = "2026-11-28";
+  const daily = {
+    date: dateKey,
+    dailyTokens: 1992,
+    totalTokensDay: 3163,
+    manualEarnings: [{
+      id: "overnight-manual",
+      timestamp: Date.parse(`${dateKey}T01:00:00-03:00`),
+      type: "Chat privado",
+      item: "Ganho manual de chat privado",
+      manualEntry: true,
+      manualAmount: 50,
+      scope: "day",
+      price: 50,
+      tokens: 50,
+    }],
+  };
+  const report = buildReportData(
+    { modelId: "test-model", modelName: "Test", dateKey, totalTokens: 3163 },
+    daily,
+  );
+  const period = buildPeriodReportSummary({
+    modelId: "test-model",
+    modelEntries: [{
+      modelId: "test-model",
+      dateKey,
+      totalTokens: 3163,
+    }],
+    start: dateKey,
+    end: dateKey,
+    dateKeys: [dateKey],
+    dailyByDate: { [dateKey]: daily },
+  });
+
+  assert.equal(report.totalTokens, 2042);
+  assert.equal(period.totalPeriodTokens, 2042);
+});
+
 test("counts a manually created show and its optional participant", () => {
   const stats = buildDailyShowStats({
     capturedEvents: [
@@ -914,6 +953,97 @@ test("classifies Battleship actions as their own gain type", () => {
   );
 });
 
+test("groups manual private-chat tips and private and exclusive shows by gain type", () => {
+  assert.deepEqual(
+    buildGainTypeRows({
+      "__manual__:Chat privado": { count: 1, tokens: 50, type: "Chat privado" },
+      "__manual__:Show privado": { count: 1, tokens: 65, type: "Show privado" },
+      "__manual__:Show exclusivo": { count: 1, tokens: 1995, type: "Show exclusivo" },
+    }),
+    [
+      { label: "Show exclusivo", value: 1995, count: 1 },
+      { label: "Show privado", value: 65, count: 1 },
+      { label: "Chat privado", value: 50, count: 1 },
+    ],
+  );
+});
+
+test("classifies private and exclusive show tips without counting them as shows", () => {
+  const report = buildReportData(
+    { modelId: "model-a", modelName: "Modelo A", dateKey: "2026-01-05" },
+    {
+      manualEarnings: [
+        {
+          id: "private-tip",
+          type: "Gorjeta no show privado",
+          item: "Gorjeta no show privado",
+          manualEntry: true,
+          manualAmount: 45,
+        },
+        {
+          id: "exclusive-tip",
+          type: "Gorjeta para o show exclusivo",
+          item: "Gorjeta para o show exclusivo",
+          manualEntry: true,
+          manualAmount: 90,
+        },
+      ],
+    },
+  );
+
+  assert.equal(report.showStats.private.count, 0);
+  assert.equal(report.showStats.exclusive.count, 0);
+  assert.deepEqual(
+    buildGainTypeRows(report.eventSummaryTotals).map(({ label, value }) => ({ label, value })),
+    [
+      { label: "Gorjeta para o show exclusivo", value: 90 },
+      { label: "Gorjeta no show privado", value: 45 },
+    ],
+  );
+});
+
+test("includes manual private and exclusive show tips in the individual tip ranking", () => {
+  const report = buildReportData(
+    { modelId: "model-a", modelName: "Modelo A", dateKey: "2026-01-05" },
+    {
+      manualEarnings: [
+        {
+          id: "private-tip",
+          type: "Gorjeta no show privado",
+          item: "Gorjeta no show privado",
+          manualEntry: true,
+          manualAmount: 45,
+          user: "PrivateUser",
+        },
+        {
+          id: "exclusive-tip",
+          type: "Gorjeta para o show exclusivo",
+          item: "Gorjeta para o show exclusivo",
+          manualEntry: true,
+          manualAmount: 90,
+          user: "ExclusiveUser",
+        },
+        {
+          id: "private-show",
+          type: "Show privado",
+          item: "Show privado · ganho manual",
+          manualEntry: true,
+          manualAmount: 500,
+          user: "ShowUser",
+        },
+      ],
+    },
+  );
+
+  assert.deepEqual(
+    report.topTipRows.map(({ username, tokens, type }) => ({ username, tokens, type })),
+    [
+      { username: "ExclusiveUser", tokens: 90, type: "Gorjeta para o show exclusivo" },
+      { username: "PrivateUser", tokens: 45, type: "Gorjeta no show privado" },
+    ],
+  );
+});
+
 test("groups audience into five-minute buckets and weights averages by samples", () => {
   const points = buildAudienceChartPoints(
     [
@@ -1045,7 +1175,7 @@ test("prepares daily and live chart data consistently", () => {
   assert.equal(liveData.tokensWithoutTime, 0);
 });
 
-test("builds the daily largest-tip report and classifies menu and roulette tips", () => {
+test("builds the daily largest-tip report without including shows or ticket purchases", () => {
   const report = buildReportData(
     { modelId: "model-a", modelName: "Modelo A", dateKey: "2026-01-05" },
     {
@@ -1060,6 +1190,10 @@ test("builds the daily largest-tip report and classifies menu and roulette tips"
         { user: "User One", price: 80, item: "Kiss", type: "menu", menuOption: "Kiss" },
         { user: "User Two", price: 50, item: "Wheel: Gold", type: "roulette", rouletteOutcome: "Gold" },
         { user: "User Three", price: 20, item: "Tip", type: "gorjeta avulsa" },
+        { user: "Exclusive", price: 100, item: "Show Exclusivo", type: "Show Exclusivo" },
+        { user: "TicketBuyer", price: 90, item: "Compra de Ticket Show", type: "Ingresso Ticket" },
+        { user: "Group", price: 70, item: "Show em Grupo (1 min)", type: "Show em Grupo" },
+        { user: "Private", price: 60, item: "Show Privado (1 min)", type: "Show Privado" },
       ],
     },
   );

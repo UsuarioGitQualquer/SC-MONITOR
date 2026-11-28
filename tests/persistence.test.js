@@ -143,6 +143,33 @@ test("reports success only after all history writes finish", async () => {
   assert.ok(storage.scm_rooms_history["test-model::2026-11-19"]);
 });
 
+test("persists only the current day's tokens for a live crossing midnight", async () => {
+  resetFixture(3859);
+  state.sessionId = "overnight";
+  state.dailyTokenBaseline = 1867;
+  state._sessionTokensStart = 696;
+  const bucket = state.dailyBuckets[TEST_DAY];
+  bucket.dayStartTokens = 1867;
+  bucket.dailyTokens = 1992;
+  bucket.liveSessions.overnight = {
+    sessionId: "overnight",
+    tokens: 1992,
+    tokensStartBaseline: 1867,
+  };
+
+  const result = await save();
+  const daily = storage[`scm:model:test-model:daily:${TEST_DAY}`];
+
+  assert.equal(result.ok, true);
+  assert.equal(daily.sessions.overnight, 1992);
+  assert.equal(daily.dailyTokens, 1992);
+  assert.equal(daily.totalTokensDay, 1992);
+  assert.equal(
+    storage.scm_rooms_history[`test-model::${TEST_DAY}`].totalTokens,
+    1992,
+  );
+});
+
 test("does not copy the session peak into a daily audience peak", async () => {
   resetFixture();
   state.peakViewers = 227;

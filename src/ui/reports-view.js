@@ -691,7 +691,9 @@ function buildManualEarningsForm({
           </label>
           <label>Tipo de ganho
             <select name="kind">
-              <option value="chat_private">Chat privado</option>
+              <option value="chat_private">Gorjeta do chat privado</option>
+              <option value="private_tip">Gorjeta no show privado</option>
+              <option value="exclusive_tip">Gorjeta para o show exclusivo</option>
               <option value="private">Show privado</option>
               <option value="exclusive">Show exclusivo</option>
             </select>
@@ -807,6 +809,8 @@ function buildGainTypeChart(eventSummaryTotals, daysWithData = 0) {
     Menu: ["#fb923c", "#e11d48"],
     Roleta: ["#f472b6", "#8b5cf6"],
     "Chat privado": ["#38bdf8", "#2563eb"],
+    "Gorjeta no show privado": ["#2dd4bf", "#0f766e"],
+    "Gorjeta para o show exclusivo": ["#f472b6", "#9333ea"],
     "Show exclusivo": ["#c084fc", "#7c3aed"],
     "Show privado": ["#a78bfa", "#ec4899"],
     Ticket: ["#facc15", "#f97316"],

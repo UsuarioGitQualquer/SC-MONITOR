@@ -45,6 +45,78 @@ test("renders daily activity rankings when enabled", () => {
   assert.match(html, /background:linear-gradient\(90deg, #fb923c, #c2410c\)/);
 });
 
+test("renders behavioral alerts and editable manual lists in reports", () => {
+  const html = buildDailyAdditionalMetricsHtml(
+    {
+      modelId: "model",
+      suspectBots: [],
+      behavioralAlerts: [{
+        username: "KnownSilverUser",
+        league: "silver (Nível 15)",
+        timeInRoomMinutes: 45,
+        messages: 0,
+        tokens: 0,
+        suspicionScore: 50,
+        suspicionLevel: "Alto (Nome genérico ou numérico)",
+      }],
+      userClassifications: {
+        "user:trusted": {
+          username: "TrustedUser",
+          classification: "whitelist",
+        },
+      },
+      mutedUsers: [],
+      moderationLogs: [],
+    },
+    {},
+    false,
+    false,
+    { menu: false, roulette: false, tips: false },
+    "",
+    { enableUserClassificationEdit: true },
+  );
+
+  assert.match(html, /Comportamento atípico — usuários fora das contas cinzas/);
+  assert.match(html, /KnownSilverUser/);
+  assert.match(html, /não comprova gravação de tela/);
+  assert.match(html, /Whitelist e blacklist/);
+  assert.match(html, /TrustedUser/);
+  assert.match(html, /data-user-classification-form/);
+  assert.match(html, /report-user-classification/);
+  assert.match(html, /<h2>Segurança<\/h2>/);
+});
+
+test("enables behavioral classification controls in period reports", () => {
+  const dateKey = "2026-11-28";
+  const summary = buildPeriodReportSummary({
+    modelId: "model",
+    modelEntries: [{ modelId: "model", dateKey }],
+    start: dateKey,
+    end: dateKey,
+    dateKeys: [dateKey],
+    dailyByDate: {
+      [dateKey]: {
+        behavioralAlerts: [{
+          username: "KnownSilverUser",
+          suspicionScore: 50,
+          suspicionLevel: "Alto",
+          league: "silver",
+        }],
+      },
+    },
+  });
+  summary.userClassifications = {};
+
+  const html = buildPeriodReportHtml(summary, {
+    enableUserClassificationEdit: true,
+  });
+
+  assert.match(html, /Comportamento atípico — usuários fora das contas cinzas/);
+  assert.match(html, /data-user-classification-form/);
+  assert.match(html, /report-user-classification/);
+  assert.match(html, /<h2>Segurança<\/h2>/);
+});
+
 test("can keep all activity rankings out of panel metrics", () => {
   const html = buildDailyAdditionalMetricsHtml({
     menuOptionRows: [{ label: "Kiss", count: 4, tokens: 100 }],
@@ -115,14 +187,17 @@ test("renders daily report details and escapes user content", () => {
         private: {
           earnings: 50,
           privateShows: [{
+            id: "private-show-1",
             startedAt: Date.parse("2026-11-20T15:10:00-03:00"),
             endedAt: Date.parse("2026-11-20T15:15:00-03:00"),
             earnings: 50,
+            associatedUser: "KnownUser",
           }],
         },
         exclusive: {
           earnings: 75,
           exclusiveShows: [{
+            id: "exclusive-show-1",
             startedAt: Date.parse("2026-11-20T15:20:00-03:00"),
             endedAt: Date.parse("2026-11-20T15:25:00-03:00"),
             earnings: 75,
@@ -269,12 +344,26 @@ test("renders daily report details and escapes user content", () => {
   assert.match(html, /Gorjetas<\/small>/);
   assert.match(html, /Mensagens<\/small>/);
   assert.match(html, /Lives registradas/);
+  const livePerformanceCategory = html.indexOf("<h2>Desempenho das lives</h2>");
+  const registeredLivesTable = html.indexOf("<h2>Lives registradas</h2>");
+  const tipEventsCategory = html.indexOf("<h2>Gorjetas e eventos</h2>");
+  const topDonorsTable = html.indexOf("<h2>Top doadores</h2>");
+  assert.ok(livePerformanceCategory < registeredLivesTable);
+  assert.ok(tipEventsCategory < topDonorsTable);
+  assert.ok(html.indexOf("Opções mais pedidas do menu") < topDonorsTable);
+  assert.match(html, /report-card report-card--top-donors/);
+  assert.match(html, /report-chart-group--moderation/);
+  assert.doesNotMatch(html, /<h2>Outras informações<\/h2>/);
   assert.match(html, /Shows realizados no dia/);
   assert.match(html, /<h2>Shows<\/h2>/);
   assert.match(html, /Ticket show<\/small>\s*<strong>1<\/strong>/);
   assert.match(html, /Dependendo do momento em que a extensão é iniciada, alguns anúncios, compras ou gorjetas podem não ser capturados/);
   assert.match(html, /Show Privado<\/small>\s*<strong>2<\/strong>/);
   assert.match(html, /Show Exclusivo<\/small>\s*<strong>3<\/strong>/);
+  assert.equal((html.match(/data-show-participant-form/g) || []).length, 2);
+  assert.match(html, /data-show-type="private"/);
+  assert.match(html, /data-show-type="exclusive"/);
+  assert.match(html, /value="KnownUser"/);
   assert.match(html, /Show em Grupo<\/small>\s*<strong>4<\/strong>/);
   assert.doesNotMatch(html, /report-card--show-counts-compact/);
   assert.match(html, /Ganho estimado:<\/small>\s*60 tk/);
@@ -361,7 +450,7 @@ test("renders daily report details and escapes user content", () => {
   assert.match(html, /<th>Ação<\/th>/);
   assert.match(html, /class="report-dismiss-suspect" data-username="Suspect"/);
   assert.match(html, /Usuários silenciados/);
-  assert.match(html, /Última mensagem/);
+  assert.match(html, /<th>Registros<\/th>/);
   assert.match(html, /spam/);
   assert.match(html, /1 tentativa\(s\), 0 confirmada\(s\), 1 falha\(s\) e 2 pendente\(s\)/);
   assert.match(html, /Maior gorjeta do dia/);
@@ -790,18 +879,48 @@ test("renders period totals and weekday summaries", () => {
       mutedBy: "Mod",
       dateKey: "2026-01-05",
       lastMessage: "spam",
-    }],
-    mutedLogRows: [{
-      username: "Muted",
-      mutedBy: "Mod",
+    }, {
+      username: "Muted Two",
+      days: 1,
+      mutedBy: "Mod Two",
       dateKey: "2026-01-05",
-      timestamp: Date.parse("2026-01-05T12:00:00-03:00"),
-      lastMessage: "message from this day",
+      lastMessage: "another user's message",
     }],
+    mutedLogRows: [
+      {
+        username: "Muted",
+        mutedBy: "Mod",
+        dateKey: "2026-01-05",
+        timestamp: Date.parse("2026-01-05T12:00:00-03:00"),
+        lastMessage: "message from this day",
+      },
+      {
+        username: "Muted",
+        mutedBy: "Mod",
+        dateKey: "2026-01-04",
+        timestamp: Date.parse("2026-01-04T12:00:00-03:00"),
+        lastMessage: "earlier message",
+      },
+      {
+        username: "Muted Two",
+        mutedBy: "Mod Two",
+        dateKey: "2026-01-05",
+        timestamp: Date.parse("2026-01-05T11:00:00-03:00"),
+        lastMessage: "another user's message",
+      },
+    ],
     moderationLogCount: 2,
     moderationSuccessCount: 1,
     moderationFailureCount: 1,
     moderationPendingCount: 0,
+    moderationLogs: [{
+      user: "Muted Two",
+      message: "another user's message",
+      status: "SUCESSO",
+      detail: "Silenciamento confirmado pelo Stripchat.",
+      dateKey: "2026-01-05",
+      timestamp: Date.parse("2026-01-05T11:00:00-03:00"),
+    }],
     newTipperBars: [{ label: "05/01", value: 2 }],
     returningTipperBars: [{ label: "05/01", value: 3 }],
     suspectBars: [{ label: "05/01", value: 1, tooltip: "05/01: 1 suspeita(s) registrada(s)" }],
@@ -932,11 +1051,25 @@ test("renders period totals and weekday summaries", () => {
   assert.match(mutedSection, /<th>Usuário<\/th><th>Por<\/th>/);
   assert.doesNotMatch(mutedSection, /<th[^>]*>Dias<\/th>/);
   assert.match(mutedSection, /<td>Muted<\/td>\s*<td>Mod<\/td>/);
+  assert.match(mutedSection, /<td>Manual<\/td>/);
+  assert.doesNotMatch(mutedSection, /Origem não identificada/);
   assert.match(mutedSection, /<th>Ação<\/th>/);
   assert.match(
     mutedSection,
     /class="report-delete-muted-user" data-model-id="model-a" data-username="Muted" data-start-date="2026-11-18" data-end-date="2026-11-20"/,
   );
+  const mutedUserDetails = mutedSection.match(
+    /<details class="muted-user-messages">[\s\S]*?<\/details>/g,
+  ) || [];
+  assert.equal(mutedUserDetails.length, 2);
+  assert.match(mutedUserDetails[0], /<summary>Ver registros \(2\)<\/summary>/);
+  assert.match(mutedSection, /message from this day/);
+  assert.match(mutedUserDetails[0], /earlier message/);
+  assert.doesNotMatch(mutedUserDetails[0], /another user&#39;s message/);
+  assert.match(mutedUserDetails[1], /another user&#39;s message/);
+  assert.match(mutedUserDetails[1], /Silenciado automaticamente/);
+  assert.match(html, /another user&#39;s message/);
+  assert.doesNotMatch(html, /<h2>Moderação<\/h2>/);
   assert.match(html, /Média de tokens por dia da semana/);
   assert.match(html, /Novos usuários por dia/);
   assert.match(html, /Usuários recorrentes por dia/);
@@ -953,7 +1086,12 @@ test("renders period totals and weekday summaries", () => {
   assert.match(html, /Ganhos por tipo/);
   assert.match(html, /2 dias com dados/);
   assert.match(html, /Principais doadores no período/);
-  assert.match(html, /Mensagens dos usuários silenciados/);
+  assert.ok(
+    html.indexOf("<h2>Doadores e recorrência</h2>") <
+      html.indexOf("<h2>Principais doadores no período</h2>"),
+  );
+  assert.match(html, /report-card report-card--top-donors/);
+  assert.doesNotMatch(html, /Ver mensagens registradas/);
   assert.match(html, /message from this day/);
   assert.match(html, /05\/01\/2026/);
   assert.match(html, /class="report-dismiss-suspect" data-username="Bot\?"/);
@@ -968,7 +1106,9 @@ test("renders period totals and weekday summaries", () => {
   assert.match(html, /Ritmo de ganhos por dia/);
   assert.match(html, /Ritmo de ganhos por horário/);
   assert.match(html, /Ritmo médio por dia da semana/);
-  assert.match(html, /Pico e média de espectadores por dia/);
+  assert.match(html, /Público médio e ganhos por dia/);
+  assert.match(html, /barras: ganhos diários/);
+  assert.match(html, /class="scm-cyber-card scm-cyber-card--full-row"/);
   assert.match(html, /Picos de espectadores por dia/);
   assert.match(html, /Mapa de calor por dia e horário/);
   assert.match(html, /Atividade e moderação por horário/);
@@ -1062,7 +1202,7 @@ test("groups period show rows by type and date and omits empty participant lists
           { id: "ticket-user", timestamp: Date.parse("2026-11-25T14:01:00-03:00"), type: "Participante de show", item: "TicketUser", user: "TicketUser", showParticipantType: "ticket" },
           { id: "ticket-sale", timestamp: Date.parse("2026-11-25T14:02:00-03:00"), type: "Ingresso Ticket", item: "Compra de Ingresso", price: 30 },
           { id: "ticket-end", timestamp: Date.parse("2026-11-25T14:03:00-03:00"), type: "Ticket show", item: "Ticket show (Fim)", showBoundary: "end" },
-          { id: "private-start", timestamp: Date.parse("2026-11-25T15:00:00-03:00"), type: "Show Privado", item: "Show Privado (Início)", showBoundary: "start", tokens: 20 },
+          { id: "private-start", timestamp: Date.parse("2026-11-25T15:00:00-03:00"), type: "Show Privado", item: "Show Privado (Início)", showBoundary: "start", showAssociatedUser: "PrivateViewer", tokens: 20 },
           { id: "private-end", timestamp: Date.parse("2026-11-25T15:05:00-03:00"), type: "Show Privado", item: "Show Privado (Fim)", showBoundary: "end" },
           { id: "exclusive-start", timestamp: Date.parse("2026-11-25T16:00:00-03:00"), type: "Show Exclusivo", item: "Show Exclusivo (Início)", showBoundary: "start", tokens: 40 },
           { id: "exclusive-end", timestamp: Date.parse("2026-11-25T16:05:00-03:00"), type: "Show Exclusivo", item: "Show Exclusivo (Fim)", showBoundary: "end" },
@@ -1091,8 +1231,10 @@ test("groups period show rows by type and date and omits empty participant lists
   assert.ok(ticketFolderHtml.indexOf("25/11/2026") < ticketFolderHtml.indexOf("24/11/2026"));
   assert.match(ticketFolderHtml, /daily-ticket-show-grid daily-ticket-show-grid--compact/);
   assert.match(html, /Horário:<\/small> 14:00–14:03 · <small>Ingressos:<\/small> 1 · <small>Preço:<\/small> 1 × 30 tk · <small>Ganho:<\/small> 30 tk/);
+  assert.match(html, /Horário:<\/small> 15:00–15:05 · <small>Usuário:<\/small> PrivateViewer · <small>Ganho:<\/small> 20 tk/);
   assert.match(html, /Ver participantes<\/span> <span>\(1\)/);
   assert.doesNotMatch(html, /Ver participantes<\/span> <span>\(0\)/);
+  assert.doesNotMatch(html, /data-show-participant-form/);
   assert.doesNotMatch(ticketFolderHtml, /<details class="period-show-date-folder" open>/);
 });
 
@@ -1112,8 +1254,9 @@ test("always shows both moderation charts for a period with no moderation record
 
   assert.ok(moderationGroup);
   assert.match(moderationGroup, /Suspeitas de bots por dia/);
+  assert.match(moderationGroup, /Comportamento atípico por dia/);
   assert.match(moderationGroup, /Silenciados por dia/);
-  assert.equal((moderationGroup.match(/class="scm-cyber-card"/g) || []).length, 2);
+  assert.equal((moderationGroup.match(/class="scm-cyber-card"/g) || []).length, 3);
 });
 
 test("omits audience comparisons when neither period has viewer samples", () => {
@@ -1136,6 +1279,28 @@ test("omits audience comparisons when neither period has viewer samples", () => 
   assert.doesNotMatch(html, />Comparação da média de espectadores<\/strong>/);
 });
 
+test("omits the daily combined audience chart when the period has only one day", () => {
+  const date = "2026-11-21";
+  const summary = buildPeriodReportSummary({
+    modelId: "model",
+    start: date,
+    end: date,
+    dateKeys: [date],
+    dailyByDate: {
+      [date]: {
+        date,
+        peakViewersDay: 12,
+        viewerSum: 8,
+        viewerSamplesCount: 1,
+      },
+    },
+  });
+  const html = buildPeriodReportHtml(summary);
+
+  assert.doesNotMatch(html, /Público médio e ganhos por dia/);
+  assert.match(html, /Picos de espectadores por dia/);
+});
+
 test("renders period moderation details with per-record deletion without changing totals", () => {
   const dateKey = "2026-11-23";
   const summary = buildPeriodReportSummary({
@@ -1153,6 +1318,7 @@ test("renders period moderation details with per-record deletion without changin
           user: "<user>",
           message: "spam & link",
           status: "SUCESSO",
+          detail: "Silenciamento confirmado pelo Stripchat.",
         }],
       },
     },
@@ -1161,7 +1327,8 @@ test("renders period moderation details with per-record deletion without changin
   const html = buildPeriodReportHtml(summary, { enableModerationRemoval: true });
 
   assert.match(html, /2 tentativa\(s\), 1 confirmada\(s\), 1 falha\(s\) e 0 pendente\(s\)/);
-  assert.match(html, /Ver registros detalhados \(1\)/);
+  assert.match(html, /<summary>Ver registros \(1\)<\/summary>/);
+  assert.match(html, /Silenciado automaticamente/);
   assert.match(html, /class="report-delete-moderation-log"/);
   assert.match(html, /data-model-id="model-a"/);
   assert.match(html, /data-entry-date="2026-11-23"/);
@@ -1169,6 +1336,58 @@ test("renders period moderation details with per-record deletion without changin
   assert.match(html, /&lt;user&gt;/);
   assert.match(html, /spam &amp; link/);
   assert.match(html, /os totais agregados permanecem iguais/);
+  assert.doesNotMatch(html, /<h2>Modera\u00e7\u00e3o<\/h2>/);
+});
+
+test("does not label a previously muted user as automatically muted", () => {
+  const dateKey = "2026-11-23";
+  const summary = buildPeriodReportSummary({
+    modelId: "model-a",
+    start: dateKey,
+    end: dateKey,
+    dateKeys: [dateKey],
+    dailyByDate: {
+      [dateKey]: {
+        mutedUsers: [{
+          username: "AlreadyMuted",
+          lastMessage: "test message",
+          timestamp: Date.parse("2026-11-23T12:00:00-03:00"),
+        }],
+        moderationLogs: [{
+          user: "AlreadyMuted",
+          message: "test message",
+          status: "SUCESSO",
+          detail: "O usuário já aparecia como silenciado.",
+          timestamp: Date.parse("2026-11-23T12:00:00-03:00"),
+        }],
+      },
+    },
+  });
+
+  const html = buildPeriodReportHtml(summary);
+
+  assert.match(html, /Já estava silenciado/);
+  assert.doesNotMatch(html, /Silenciado automaticamente/);
+});
+
+test("uses a shared scale for hourly event and moderation bars", () => {
+  const dateKey = "2026-11-23";
+  const summary = buildPeriodReportSummary({
+    modelId: "model-a",
+    start: dateKey,
+    end: dateKey,
+    dateKeys: [dateKey],
+  });
+  summary.activityTimeline[14] = { events: 0, moderation: 2 };
+  summary.activityTimeline[15] = { events: 499, moderation: 3 };
+
+  const html = buildPeriodReportHtml(summary);
+
+  assert.match(html, /title="15h: 499 evento\(s\), 3 moderação\(ões\)"/);
+  assert.match(
+    html,
+    /class="activity-timeline-event" style="height:100%"><\/span>\s*<span class="activity-timeline-moderation" style="height:1%"><\/span>/,
+  );
 });
 
 test("includes zero-token sessions in the period average pace insight", () => {

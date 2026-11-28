@@ -20,7 +20,7 @@ export function getChatMessageActivityKey(message) {
 
   const username = message
     ?.querySelector?.(
-      ".user-levels-username-text, .message-username, .user-name-card-wrapper-text",
+      ".user-levels-username-text, .TipMessage__username, .PluginMessage__username, .message-username, .user-name-card-wrapper-text, .view-cam-username, .user",
     )
     ?.textContent?.trim()
     .toLowerCase();

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  createEmptyDailyBucket,
   ensureDailyBucket,
   localDateKey,
   recordMinuteMetric,
+  startOrTouchLiveSegment,
+  state,
   trimCapturedEvents,
 } from "../src/core/state.js";
 
@@ -43,4 +46,45 @@ test("retains ticket-show boundaries and ticket records when trimming captured e
   assert.equal(trimmed.length, 500);
   assert.ok(trimmed.includes(marker));
   assert.ok(trimmed.includes(sale));
+});
+
+test("migrates an overnight live segment to the current day's token baseline", () => {
+  const previousState = {
+    dailyBuckets: state.dailyBuckets,
+    sessionId: state.sessionId,
+    totalTokens: state.totalTokens,
+    _sessionStartedAtTs: state._sessionStartedAtTs,
+    _sessionTokensStart: state._sessionTokensStart,
+    dailyTokenBaseline: state.dailyTokenBaseline,
+  };
+  const dayKey = "2026-11-28";
+  const midnightTs = Date.parse(`${dayKey}T00:00:00-03:00`);
+  const bucket = createEmptyDailyBucket(dayKey, 1867);
+  bucket.liveSessions.overnight = {
+    sessionId: "overnight",
+    date: dayKey,
+    startedAtTs: midnightTs,
+    startedAt: "00:00:00",
+    endedAtTs: midnightTs,
+    endedAt: "00:00:00",
+    durationSeconds: 0,
+    tokens: 3163,
+    status: "ATIVA",
+  };
+
+  try {
+    state.dailyBuckets = { [dayKey]: bucket };
+    state.sessionId = "overnight";
+    state.totalTokens = 3859;
+    state._sessionStartedAtTs = Date.parse("2026-11-27T21:57:04-03:00");
+    state._sessionTokensStart = 696;
+    state.dailyTokenBaseline = 1867;
+
+    const segment = startOrTouchLiveSegment(dayKey, midnightTs + 60_000);
+
+    assert.equal(segment.tokensStartBaseline, 1867);
+    assert.equal(segment.tokens, 1992);
+  } finally {
+    Object.assign(state, previousState);
+  }
 });

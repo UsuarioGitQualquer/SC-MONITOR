@@ -30,6 +30,23 @@ const LEAGUE_METRIC_KEYS = [
   "legend",
 ];
 
+function getDailyTokenTotal(daily, fallback = 0) {
+  const dailyTokens = Number(daily?.dailyTokens);
+  if (
+    daily?.dailyTokens !== undefined &&
+    daily?.dailyTokens !== null &&
+    Number.isFinite(dailyTokens)
+  ) {
+    return Math.max(0, dailyTokens);
+  }
+
+  const totalTokensDay = Number(daily?.totalTokensDay);
+  if (Number.isFinite(totalTokensDay) && totalTokensDay > 0) {
+    return totalTokensDay;
+  }
+  return Math.max(0, Number(fallback) || 0);
+}
+
 function normalizeMetricRecord(record, keys) {
   const normalized =
     record && typeof record === "object" && !Array.isArray(record)
@@ -215,9 +232,10 @@ export function saveToGlobalHistory(onComplete, targetDayKey = null) {
             const dayAvg = (Number(savedDaily.viewerSamplesCount) || 0) > 0
               ? Math.round((Number(savedDaily.viewerSum) || 0) / Number(savedDaily.viewerSamplesCount))
               : Number(snapshot.avgViewers) || 0;
-            const dayTokens = Number(savedDaily.totalTokensDay) > 0
-              ? Number(savedDaily.totalTokensDay)
-              : Number(savedDaily.dailyTokens) || Number(bucket.dailyTokens) || 0;
+            const dayTokens = getDailyTokenTotal(
+              savedDaily,
+              getDailyTokenTotal(bucket),
+            );
 
             const liveList = Object.values(savedDaily.liveSessions || {});
             const historyEntry = {
@@ -319,7 +337,11 @@ export function saveDailyStats(
         const daily = res?.[dailyStorageKey] || {
           modelId: modelKey,
           date: todayDate,
-          dayStartTokens: Number(existingBucket.dayStartTokens) || Number(source.totalTokens) || 0,
+          dayStartTokens: Number(
+            existingBucket.dayStartTokens ??
+            source.dailyTokenBaseline ??
+            source.totalTokens,
+          ) || 0,
           dailyTokens: 0,
           peakViewersDay: 0,
           viewerSum: 0,
@@ -623,17 +645,24 @@ export function saveDailyStats(
         if (!daily.sessions || typeof daily.sessions !== "object") daily.sessions = {};
         const sessionId = source.sessionId || `${modelKey}:legacy`;
         const currentGlobalTokens = Number(source.totalTokens) || 0;
-        const sessionStartBaseline =
-          Number(source._sessionTokensStart) || Number(source.dailyTokenBaseline) || 0;
-        const sessionTokens = Math.max(0, currentGlobalTokens - sessionStartBaseline);
-        daily.sessions[sessionId] = Math.max(Number(daily.sessions[sessionId]) || 0, sessionTokens);
-        const sessionsSum = Object.values(daily.sessions).reduce(
-          (sum, value) => sum + (Number(value) || 0),
-          0,
-        );
+        const currentSegment = existingBucket.liveSessions?.[sessionId];
+        const hasSegmentTokenBaseline =
+          currentSegment?.tokensStartBaseline !== undefined &&
+          currentSegment?.tokensStartBaseline !== null;
+        if (hasSegmentTokenBaseline) {
+          daily.sessions[sessionId] = Math.max(0, Number(currentSegment.tokens) || 0);
+        } else {
+          const sessionStartBaseline =
+            Number(source._sessionTokensStart) || Number(source.dailyTokenBaseline) || 0;
+          const sessionTokens = Math.max(0, currentGlobalTokens - sessionStartBaseline);
+          daily.sessions[sessionId] = Math.max(
+            Number(daily.sessions[sessionId]) || 0,
+            sessionTokens,
+          );
+        }
         const dayDeltaTokens = Math.max(0, currentGlobalTokens - daily.dayStartTokens);
         daily.dailyTokens = Math.max(Number(existingBucket.dailyTokens) || 0, dayDeltaTokens);
-        daily.totalTokensDay = Math.max(sessionsSum, daily.dailyTokens);
+        daily.totalTokensDay = daily.dailyTokens;
 
         const minuteTokens = Object.values(daily.minuteBuckets).reduce(
           (sum, minute) => sum + (Number(minute?.tokens) || 0),

@@ -328,6 +328,45 @@ test("includes manual gains in day, live, and period totals and show participant
   );
 });
 
+test("prefers daily token deltas over cumulative live-session totals in reports", () => {
+  const dateKey = "2026-11-28";
+  const daily = {
+    date: dateKey,
+    dailyTokens: 1992,
+    totalTokensDay: 3163,
+    manualEarnings: [{
+      id: "overnight-manual",
+      timestamp: Date.parse(`${dateKey}T01:00:00-03:00`),
+      type: "Chat privado",
+      item: "Ganho manual de chat privado",
+      manualEntry: true,
+      manualAmount: 50,
+      scope: "day",
+      price: 50,
+      tokens: 50,
+    }],
+  };
+  const report = buildReportData(
+    { modelId: "test-model", modelName: "Test", dateKey, totalTokens: 3163 },
+    daily,
+  );
+  const period = buildPeriodReportSummary({
+    modelId: "test-model",
+    modelEntries: [{
+      modelId: "test-model",
+      dateKey,
+      totalTokens: 3163,
+    }],
+    start: dateKey,
+    end: dateKey,
+    dateKeys: [dateKey],
+    dailyByDate: { [dateKey]: daily },
+  });
+
+  assert.equal(report.totalTokens, 2042);
+  assert.equal(period.totalPeriodTokens, 2042);
+});
+
 test("counts a manually created show and its optional participant", () => {
   const stats = buildDailyShowStats({
     capturedEvents: [

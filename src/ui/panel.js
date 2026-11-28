@@ -8,11 +8,16 @@ import {
 } from "./export/csv-export.js";
 import { buildHistoryTableHtml, formatStorageBytes } from "./history/history-table.js";
 import { buildUsersTableHtml } from "./users/users-table.js";
+import {
+  getUserClassification,
+  setUserClassification,
+} from "../core/user-classifications.js";
 import { buildTodoListView, formatPendingTodos } from "./todos/todo-list.js";
 import {
   buildModerationLogRows,
   buildModerationTagsHtml,
   buildMutedUserRows,
+  filterMutedUsersByDate,
   buildSuspectBotRows,
 } from "./moderation/moderation-view.js";
 import { buildDailyStatsHtml } from "./dashboard/daily-stats.js";
@@ -358,7 +363,13 @@ export function tableUsers() {
   if (newEl) newEl.textContent = aud.newUsers;
   if (retEl) retEl.textContent = aud.returningUsers;
 
-  return buildUsersTableHtml(state.users, usersFilterMode, today);
+  return buildUsersTableHtml(
+    state.users,
+    usersFilterMode,
+    today,
+    Date.now(),
+    state.userClassifications,
+  );
 }
 
 export function renderTodoList() {
@@ -791,7 +802,22 @@ export function renderMutedUsers() {
   const tbody = panel.querySelector("#scm-muted-users-table");
   if (!tbody) return;
 
-  const mutedList = state.mutedUsersDetails || [];
+  const currentDate = localDateKey();
+  const currentDateLabel = panel.querySelector("#scm-muted-current-date");
+  if (currentDateLabel) currentDateLabel.textContent = formatIsoDateToBr(currentDate);
+
+  const currentBucket = state.dailyBuckets?.[currentDate] || {};
+  const dailyMuted = Array.isArray(currentBucket.mutedUsers)
+    ? currentBucket.mutedUsers
+    : Object.values(currentBucket.mutedUsers || {});
+  const deletedIds = Array.isArray(currentBucket.mutedUserDeletedIds)
+    ? currentBucket.mutedUserDeletedIds
+    : [];
+  const combinedMuted = [
+    ...(Array.isArray(state.mutedUsersDetails) ? state.mutedUsersDetails : []),
+    ...dailyMuted,
+  ];
+  const mutedList = filterMutedUsersByDate(combinedMuted, currentDate, deletedIds);
   tbody.innerHTML = buildMutedUserRows(mutedList);
   if (mutedList.length === 0) return;
 
@@ -2455,6 +2481,49 @@ export function createUI(handlers = {}) {
       if (tableUsersEl) tableUsersEl.innerHTML = tableUsers();
     };
   });
+
+  const usersTable = panel.querySelector("#scm-table");
+  if (usersTable) {
+    usersTable.addEventListener("change", (event) => {
+      const select = event.target.closest?.(".scm-user-classification");
+      if (!select) return;
+
+      const username = select.dataset.username || "";
+      const previousClassification = getUserClassification(
+        state.userClassifications,
+        username,
+      );
+      const nextClassification = select.value;
+      state.userClassifications = setUserClassification(
+        state.userClassifications,
+        username,
+        nextClassification,
+      );
+      select.disabled = true;
+
+      const status = panel.querySelector("#scm-user-classification-status");
+      if (status) status.textContent = "Salvando classificação…";
+
+      saveToGlobalHistory((result) => {
+        select.disabled = false;
+        if (result?.ok === false) {
+          state.userClassifications = setUserClassification(
+            state.userClassifications,
+            username,
+            previousClassification,
+          );
+          select.value = previousClassification;
+          if (status) status.textContent = "Falha ao salvar a classificação.";
+          console.error(
+            "[SC Monitor] Não foi possível salvar a classificação do usuário.",
+            result.error,
+          );
+          return;
+        }
+        if (status) status.textContent = "Classificação salva.";
+      });
+    });
+  }
 
   panel.querySelectorAll(".scm-users-audience-step").forEach((button) => {
     button.onclick = () => {

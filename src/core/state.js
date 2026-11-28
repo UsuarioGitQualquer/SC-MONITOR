@@ -132,6 +132,7 @@ export function createEmptyDailyBucket(dayKey = localDateKey(), baseTokens = 0, 
     liveSessions: {},
     sessions: {},
     suspectBots: [],
+    behavioralAlerts: [],
   };
 }
 
@@ -753,8 +754,11 @@ export const state = {
     samplesCount: 0
   },
   suspectBots: [],
+  behavioralAlerts: [],
   suspectBotHistory: {},
+  behavioralAlertHistory: {},
   dismissedSuspectBots: [],
+  userClassifications: {},
   eventSummaryTotals: {},
 };
 

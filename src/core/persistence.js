@@ -208,11 +208,10 @@ export function saveToGlobalHistory(onComplete, targetDayKey = null) {
             const savedDaily = res?.[dailyStorageKey] || bucket || {};
             const historyEntryKey = `${modelId}::${dayKey}`;
             const savedDate = formatDateBrFromKey(dayKey);
-            const dayPeak =
-              Number(savedDaily.peakViewersDay) ||
-              Number(bucket.peakViewersDay) ||
-              Number(snapshot.peakViewers) ||
-              0;
+            const dayPeak = Math.max(
+              Number(savedDaily.peakViewersDay) || 0,
+              Number(bucket.peakViewersDay) || 0,
+            );
             const dayAvg = (Number(savedDaily.viewerSamplesCount) || 0) > 0
               ? Math.round((Number(savedDaily.viewerSum) || 0) / Number(savedDaily.viewerSamplesCount))
               : Number(snapshot.avgViewers) || 0;
@@ -339,6 +338,7 @@ export function saveDailyStats(
           liveSessions: {},
           sessions: {},
           suspectBots: [],
+          behavioralAlerts: [],
           largestTip: null,
           menuOptionTotals: {},
           rouletteOutcomeTotals: {},
@@ -462,6 +462,23 @@ export function saveDailyStats(
         daily.suspectBots = Array.from(mergedSuspects.values()).filter(
           (suspect) => !dismissedSuspects.has(String(suspect.username).trim().toLocaleLowerCase()),
         );
+        const mergedBehavioralAlerts = new Map();
+        [
+          ...Object.values(daily.behavioralAlerts || {}),
+          ...Object.values(existingBucket.behavioralAlerts || {}),
+          ...(Array.isArray(source.behavioralAlerts) ? source.behavioralAlerts : []),
+        ].forEach((alert) => {
+          if (!alert?.username) return;
+          const key = String(alert.username).toLocaleLowerCase();
+          const previous = mergedBehavioralAlerts.get(key);
+          if (
+            !previous ||
+            (Number(alert.suspicionScore) || 0) >= (Number(previous.suspicionScore) || 0)
+          ) {
+            mergedBehavioralAlerts.set(key, alert);
+          }
+        });
+        daily.behavioralAlerts = Array.from(mergedBehavioralAlerts.values());
         daily.menuOptionTotals = mergeNamedTotals(
           daily.menuOptionTotals,
           existingBucket.menuOptionTotals,
@@ -573,7 +590,6 @@ export function saveDailyStats(
         daily.peakViewersDay = Math.max(
           daily.peakViewersDay || 0,
           Number(existingBucket.peakViewersDay) || 0,
-          source.peakViewers || 0,
         );
 
         const viewerSummary = source.generalStatsSummary || {};

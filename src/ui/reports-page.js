@@ -44,7 +44,14 @@ import {
   resolveReportDateSelection,
 } from "./report-view-state.js";
 import { canRestoreManualEntryDraft } from "./manual-entry-draft.js";
-import { removeManualEntryFromDaily } from "./manual-entry-storage.js";
+import {
+  removeManualEntryFromDaily,
+  setShowParticipantInDaily,
+} from "./manual-entry-storage.js";
+import {
+  mergeUserClassifications,
+  setUserClassification,
+} from "../core/user-classifications.js";
 
 const elements = {
   appShell: document.querySelector(".app-shell"),
@@ -368,6 +375,51 @@ async function saveManualEarning(form) {
   return { amount, entryType };
 }
 
+async function saveShowParticipantAssociation(form) {
+  const modelId = String(form.dataset.modelId || "");
+  const dateKey = String(form.dataset.dateKey || "");
+  const showId = String(form.dataset.showId || "");
+  const showType = String(form.dataset.showType || "");
+  const scope = String(form.dataset.scope || "");
+  const startedAt = Number(form.dataset.showStartedAt) || 0;
+  const username = String(form.querySelector('[name="username"]')?.value || "")
+    .trim()
+    .slice(0, 64);
+
+  if (!modelId || !dateKey || !showId) {
+    throw new Error("Não foi possível identificar o show para salvar a associação.");
+  }
+  if (!["private", "exclusive"].includes(showType)) {
+    throw new Error("Selecione um show privado ou exclusivo válido.");
+  }
+  if (!["day", "live"].includes(scope)) {
+    throw new Error("O escopo do relatório não é válido.");
+  }
+  if (scope === "live" && !form.dataset.sessionId) {
+    throw new Error("Selecione uma live antes de associar o usuário.");
+  }
+
+  const storageKey = `scm:model:${modelId}:daily:${dateKey}`;
+  const stored = await readStorage([storageKey]);
+  const daily = stored[storageKey];
+  if (!daily || typeof daily !== "object") {
+    throw new Error("Os dados do dia não foram encontrados no armazenamento.");
+  }
+
+  const result = setShowParticipantInDaily(daily, {
+    showId,
+    showType,
+    startedAt,
+    username,
+  });
+  if (!result.updated) {
+    throw new Error("O show não foi encontrado nos dados salvos. Atualize o relatório.");
+  }
+
+  await writeStorage({ [storageKey]: result.daily });
+  return { username };
+}
+
 function sendDismissSuspectRequest(modelId, username) {
   return new Promise((resolve, reject) => {
     chrome.runtime.sendMessage(
@@ -386,6 +438,61 @@ function sendDismissSuspectRequest(modelId, username) {
       },
     );
   });
+}
+
+function sendUserClassificationRequest(modelId, username, classification) {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(
+      { type: "SCM_SET_USER_CLASSIFICATION", modelId, username, classification },
+      (response) => {
+        const error = chrome.runtime.lastError;
+        if (error) {
+          reject(new Error(error.message));
+          return;
+        }
+        if (!response?.ok) {
+          reject(new Error(response?.error || "As abas monitoradas não puderam ser atualizadas."));
+          return;
+        }
+        resolve(response);
+      },
+    );
+  });
+}
+
+async function saveUserClassificationFromReport(modelId, username, classification) {
+  const cleanUsername = String(username || "").trim();
+  if (!modelId || !cleanUsername) {
+    throw new Error("Informe um modelo e um nick válido.");
+  }
+  if (!["", "whitelist", "blacklist"].includes(classification)) {
+    throw new Error("A classificação selecionada não é válida.");
+  }
+
+  const modelStorageKey = `scm:model:${modelId}`;
+  const stored = await readStorage([modelStorageKey]);
+  const modelData = { ...(stored[modelStorageKey] || {}) };
+  modelData.userClassifications = setUserClassification(
+    modelData.userClassifications,
+    cleanUsername,
+    classification,
+  );
+  await writeStorage({ [modelStorageKey]: modelData });
+
+  let warning = "";
+  try {
+    const response = await sendUserClassificationRequest(
+      modelId,
+      cleanUsername,
+      classification,
+    );
+    warning = response.warning || "";
+  } catch (error) {
+    warning = ` O relatório foi salvo, mas as abas monitoradas não sincronizaram (${error.message}).`;
+  }
+
+  await renderSelectedReport();
+  return { warning };
 }
 
 function setStatus(message, isError = false) {
@@ -656,11 +763,23 @@ async function renderDayReport(modelId) {
   const keysB = dateB
     ? modelIdsB.map((id) => `scm:model:${id}:daily:${dateB}`)
     : [];
-  const result = await readStorage(["scm_rooms_history", ...keysA, ...keysB]);
+  const modelSnapshotKeys = Array.from(new Set(
+    [...modelIdsA, ...modelIdsB].map((id) => `scm:model:${id}`),
+  ));
+  const result = await readStorage([
+    "scm_rooms_history",
+    ...modelSnapshotKeys,
+    ...keysA,
+    ...keysB,
+  ]);
+  const userClassifications = mergeUserClassifications(
+    ...modelSnapshotKeys.map((key) => result[key]?.userClassifications),
+  );
   historyData = result.scm_rooms_history || historyData;
 
   const dailyA = mergeDailyReportBuckets(keysA.map((key) => result[key]));
   const report = buildReportData(historyEntryA, dailyA);
+  report.userClassifications = userClassifications;
   populateSessionOptions(report);
   const selectedSession = report.liveSessions.find(
     (session) => session && session.sessionId === selectedSessionAId,
@@ -696,6 +815,8 @@ async function renderDayReport(modelId) {
       modelId: report.modelId,
       modelName: report.modelName,
       session: selectedSession,
+      userClassifications,
+      enableUserClassificationEdit: true,
       dayShowStats: report.showStats,
       comparisonSession,
       timeBars: chartData.timeBars,
@@ -714,6 +835,7 @@ async function renderDayReport(modelId) {
   const comparisonReport = dateB
     ? buildReportData(historyEntryB, comparisonDaily)
     : null;
+  if (comparisonReport) comparisonReport.userClassifications = userClassifications;
   const hasHourlyFallback =
     Array.isArray(dailyA.hourlyTokens) && dailyA.hourlyTokens.length === 24;
   const autoStepMin = report.minuteRows.length
@@ -749,6 +871,7 @@ async function renderDayReport(modelId) {
     audiencePoints: chartData.audiencePoints,
     sessionComparison: { sessionA: selectedSession, sessionB: comparisonSession },
     enableSuspectRemoval: true,
+    enableUserClassificationEdit: true,
   }));
   currentReport = { mode: "day", report };
   setStatus(`${report.modelName} · ${report.dateBr}`);
@@ -795,7 +918,16 @@ async function renderPeriodReport(modelId) {
     ...dateKeys.flatMap(keysForDateA),
     ...comparisonDateKeys.flatMap(keysForDateB),
   ]));
-  const result = await readStorage(keysToRead);
+  const modelSnapshotKeys = Array.from(new Set([
+    modelId,
+    ...modelEntries.flatMap((entry) => entry.modelIds?.length
+      ? entry.modelIds
+      : [entry.modelId || modelId]),
+  ])).map((id) => `scm:model:${id}`);
+  const result = await readStorage([...keysToRead, ...modelSnapshotKeys]);
+  const userClassifications = mergeUserClassifications(
+    ...modelSnapshotKeys.map((key) => result[key]?.userClassifications),
+  );
   const dailyByDate = Object.fromEntries(dateKeys.map((dateKey) => [
     dateKey,
     mergeDailyReportBuckets(keysForDateA(dateKey).map((key) => result[key])),
@@ -813,6 +945,7 @@ async function renderPeriodReport(modelId) {
     dailyByDate,
     granularity: elements.periodGranularity.value,
   });
+  summary.userClassifications = userClassifications;
   const comparisonSummary = comparePeriods
     ? buildPeriodReportSummary({
       modelId,
@@ -824,9 +957,11 @@ async function renderPeriodReport(modelId) {
       granularity: elements.periodGranularity.value,
     })
     : null;
+  if (comparisonSummary) comparisonSummary.userClassifications = userClassifications;
 
   setWorkspaceHtml(buildPeriodReportHtml(summary, {
     enableSuspectRemoval: true,
+    enableUserClassificationEdit: true,
     enableMutedRemoval: true,
     enableModerationRemoval: true,
     comparisonSummary,
@@ -1612,13 +1747,84 @@ elements.cancelBackup.addEventListener("click", () => {
 });
 elements.workspace.addEventListener("change", (event) => {
   const form = event.target.closest("[data-manual-entry-form]");
-  if (!form) return;
-  updateManualEntryForm(form);
-  captureManualEntryDraft(form);
+  if (form) {
+    updateManualEntryForm(form);
+    captureManualEntryDraft(form);
+    return;
+  }
+
+  const select = event.target.closest(".report-user-classification");
+  if (!select) return;
+  const username = select.dataset.username || "";
+  const modelId = select.dataset.modelId || "";
+  const classification = select.value;
+  select.disabled = true;
+  saveUserClassificationFromReport(modelId, username, classification)
+    .then(({ warning }) => {
+      setStatus(
+        `${classification ? "Classificação atualizada." : "Classificação removida."}${warning}`,
+      );
+    })
+    .catch((error) => {
+      setStatus(`Falha ao atualizar a classificação: ${error.message}`, true);
+      select.disabled = false;
+    });
 });
 elements.workspace.addEventListener("input", (event) => {
   const form = event.target.closest("[data-manual-entry-form]");
   if (form) captureManualEntryDraft(form);
+});
+elements.workspace.addEventListener("submit", (event) => {
+  const classificationForm = event.target.closest("[data-user-classification-form]");
+  if (classificationForm) {
+    event.preventDefault();
+    const usernameInput = classificationForm.querySelector('[name="username"]');
+    const classificationInput = classificationForm.querySelector('[name="classification"]');
+    const button = classificationForm.querySelector('button[type="submit"]');
+    const status = classificationForm.querySelector("[data-user-classification-status]");
+    const username = usernameInput?.value || "";
+    const modelId = classificationForm.dataset.modelId || "";
+    const classification = classificationInput?.value || "";
+    if (button) button.disabled = true;
+    if (status) status.textContent = "Salvando classificação…";
+    saveUserClassificationFromReport(modelId, username, classification)
+      .then(({ warning }) => {
+        setStatus(`Classificação adicionada.${warning}`);
+      })
+      .catch((error) => {
+        if (status) status.textContent = error.message;
+        setStatus(`Falha ao salvar a classificação: ${error.message}`, true);
+      })
+      .finally(() => {
+        if (button) button.disabled = false;
+      });
+    return;
+  }
+
+  const form = event.target.closest("[data-show-participant-form]");
+  if (!form) return;
+  event.preventDefault();
+
+  const button = form.querySelector('button[type="submit"]');
+  const status = form.querySelector("[data-show-participant-status]");
+  if (button) button.disabled = true;
+  if (status) status.textContent = "Salvando associação…";
+  saveShowParticipantAssociation(form)
+    .then(async ({ username }) => {
+      setStatus(username ? "Usuário associado ao show." : "Associação removida.");
+      try {
+        await renderSelectedReport();
+      } catch (error) {
+        setStatus(`Associação salva, mas o relatório não foi atualizado: ${error.message}`, true);
+      }
+    })
+    .catch((error) => {
+      if (status) status.textContent = error.message;
+      setStatus(`Falha ao associar o usuário: ${error.message}`, true);
+    })
+    .finally(() => {
+      if (button) button.disabled = false;
+    });
 });
 elements.workspace.addEventListener("submit", (event) => {
   const form = event.target.closest("[data-manual-entry-form]");

@@ -26,10 +26,32 @@ import {
   hasRecentTicketPurchase,
   recordTicketPurchaseActivity,
   checkActiveCamTicketPrice,
+  getMessageId,
   processMessage,
   registerCapturedEvent,
   shouldIgnoreSystemMessage,
 } from "../src/modules/events.js";
+
+test("uses a stable fallback ID for replayed tip messages without native IDs", () => {
+  const makeTipMessage = () => ({
+    dataset: {},
+    textContent: "Doador deu uma gorjeta de 310 tk",
+    getAttribute: () => null,
+    querySelector: (selector) => {
+      if (selector.startsWith("time")) {
+        return {
+          textContent: "09:15:30",
+          getAttribute: (name) =>
+            name === "datetime" ? "2026-11-28T09:15:30" : null,
+        };
+      }
+      if (selector.includes("username")) return { textContent: "Doador" };
+      return null;
+    },
+  });
+
+  assert.equal(getMessageId(makeTipMessage()), getMessageId(makeTipMessage()));
+});
 
 test("recognizes ticket show announcements and purchases in Portuguese, Spanish, and English", () => {
   [

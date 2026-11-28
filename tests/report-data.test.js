@@ -365,6 +365,116 @@ test("counts a manually created show and its optional participant", () => {
   );
 });
 
+test("loads a manually associated user on private and exclusive shows", () => {
+  const stats = buildDailyShowStats({
+    capturedEvents: [
+      {
+        id: "private-start",
+        timestamp: 100,
+        type: "Show Privado",
+        item: "Show Privado (Início)",
+        showBoundary: "start",
+        showAssociatedUser: "PrivateUser",
+      },
+      {
+        id: "private-end",
+        timestamp: 150,
+        type: "Show Privado",
+        item: "Show Privado (Fim)",
+        showBoundary: "end",
+      },
+      {
+        id: "exclusive-start",
+        timestamp: 200,
+        type: "Show Exclusivo",
+        item: "Show Exclusivo (Início)",
+        showBoundary: "start",
+        showAssociatedUser: "ExclusiveUser",
+      },
+      {
+        id: "exclusive-end",
+        timestamp: 250,
+        type: "Show Exclusivo",
+        item: "Show Exclusivo (Fim)",
+        showBoundary: "end",
+      },
+    ],
+  });
+
+  assert.equal(stats.private.privateShows[0].associatedUser, "PrivateUser");
+  assert.deepEqual(stats.private.privateShows[0].participants, ["PrivateUser"]);
+  assert.equal(stats.exclusive.exclusiveShows[0].associatedUser, "ExclusiveUser");
+  assert.deepEqual(stats.exclusive.exclusiveShows[0].participants, ["ExclusiveUser"]);
+});
+
+test("adds associated show earnings to an existing donor without increasing tip count", () => {
+  const dateKey = "2026-11-28";
+  const daily = {
+    date: dateKey,
+    kingChatTotals: {
+      donor: { name: "UsuarioAleatorio007", tokens: 1, tips: 1 },
+    },
+    capturedEvents: [
+      {
+        id: "exclusive-start",
+        timestamp: 100,
+        type: "Show Exclusivo",
+        item: "Show Exclusivo (Início)",
+        showBoundary: "start",
+        showAssociatedUser: "usuarioaleatorio007",
+        tokens: 1995,
+      },
+      {
+        id: "exclusive-end",
+        timestamp: 200,
+        type: "Show Exclusivo",
+        item: "Show Exclusivo (Fim)",
+        showBoundary: "end",
+      },
+      {
+        id: "private-start",
+        timestamp: 300,
+        type: "Show Privado",
+        item: "Show Privado (Início)",
+        showBoundary: "start",
+        showAssociatedUser: "NewGuest",
+        tokens: 80,
+      },
+      {
+        id: "private-end",
+        timestamp: 400,
+        type: "Show Privado",
+        item: "Show Privado (Fim)",
+        showBoundary: "end",
+      },
+    ],
+  };
+  const report = buildReportData(
+    { modelId: "model", modelName: "Model", dateKey },
+    daily,
+  );
+
+  assert.deepEqual(report.donorRows, [{
+    name: "UsuarioAleatorio007",
+    tokens: 1996,
+    tips: 1,
+  }]);
+
+  const period = buildPeriodReportSummary({
+    modelId: "model",
+    start: dateKey,
+    end: dateKey,
+    dateKeys: [dateKey],
+    dailyByDate: { [dateKey]: daily },
+  });
+  assert.deepEqual(period.donorRows, [{
+    name: "UsuarioAleatorio007",
+    tokens: 1996,
+    tips: 1,
+    days: 1,
+  }]);
+});
+
 test("aggregates show counts and participant details for period reports", () => {
   const dateKey = "2026-11-25";
   const summary = buildPeriodReportSummary({
@@ -1291,6 +1401,10 @@ test("aggregates period metrics, hourly bars, weekdays, users, and leagues", () 
     summary.dailyAudienceBars.map((bar) => [bar.avgViewers, bar.peakViewers]),
     [[10, 10], [4, 12]],
   );
+  assert.deepEqual(
+    summary.dailyAudienceBars.map((bar) => bar.tokens),
+    [100, 50],
+  );
   assert.deepEqual(summary.audienceHourBars.map((bar) => bar.value), [5, 14]);
   assert.deepEqual(summary.listedUsersHourBars, [{
     label: "10h",
@@ -1405,6 +1519,45 @@ test("keeps period summary metrics safe when no history exists", () => {
     start: "2026-01-05",
     end: "2026-01-06",
     dateKeys: ["2026-01-05", "2026-01-06"],
+  });
+
+  test("includes non-grey behavioral alerts in daily and period reports", () => {
+    const dateKey = "2026-11-28";
+    const alert = {
+      username: "KnownSilverUser",
+      league: "silver (Nível 15)",
+      timeInRoomMinutes: 45,
+      messages: 0,
+      tokens: 0,
+      suspicionScore: 50,
+      suspicionLevel: "Alto (Nome genérico ou numérico)",
+      consecutiveDays: 2,
+    };
+    const daily = mergeDailyReportBuckets([{ behavioralAlerts: [alert] }]);
+    const report = buildReportData(
+      { modelId: "model", modelName: "Model", dateKey },
+      daily,
+    );
+    assert.deepEqual(report.behavioralAlerts, [alert]);
+
+    const summary = buildPeriodReportSummary({
+      modelId: "model",
+      modelEntries: [{ modelId: "model", dateKey }],
+      start: dateKey,
+      end: dateKey,
+      dateKeys: [dateKey],
+      dailyByDate: { [dateKey]: daily },
+    });
+    assert.deepEqual(summary.behavioralRows, [{
+      username: "KnownSilverUser",
+      days: 1,
+      suspicionScore: 50,
+      suspicionLevel: "Alto (Nome genérico ou numérico)",
+      league: "silver (Nível 15)",
+      timeInRoomMinutes: 45,
+      consecutiveDays: 2,
+    }]);
+    assert.equal(summary.behavioralBars[0].value, 1);
   });
 
   assert.equal(summary.modelName, "model-a");

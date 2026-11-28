@@ -1,4 +1,5 @@
 import { clean } from "../../utils/helpers.js";
+import { localDateKey } from "../../core/state.js";
 
 function escapeAttribute(value) {
   return String(value ?? "")
@@ -9,11 +10,39 @@ function escapeAttribute(value) {
     .replace(/>/g, "&gt;");
 }
 
+export function filterMutedUsersByDate(mutedUsers, dateKey, deletedIds = []) {
+  const list = Array.isArray(mutedUsers) ? mutedUsers : [];
+  const deleted = new Set(
+    (Array.isArray(deletedIds) ? deletedIds : []).map((id) => String(id)),
+  );
+
+  const filteredByUser = new Map();
+  list.forEach((item) => {
+    if (!item || typeof item !== "object") return;
+    const username = String(item.username || "").trim();
+    if (!username) return;
+
+    const timestamp = Number(item.timestamp ?? item._timestamp) || 0;
+    if (timestamp > 0 && localDateKey(timestamp) !== dateKey) return;
+    if (timestamp <= 0) return;
+
+    const deletionId = `${username.toLocaleLowerCase()}|${timestamp}`;
+    if (deleted.has(deletionId)) return;
+
+    const normalized = username.toLocaleLowerCase();
+    const previous = filteredByUser.get(normalized);
+    if (!previous || timestamp > (Number(previous.timestamp ?? previous._timestamp) || 0)) {
+      filteredByUser.set(normalized, item);
+    }
+  });
+
+  return Array.from(filteredByUser.values());
+}
+
 export function buildMutedUserRows(mutedUsers) {
   if (!mutedUsers.length) {
     return `<tr><td colspan="2" style="text-align:center; color:#8b92b8; padding: 16px;">Nenhum usuário silenciado detectado.</td></tr>`;
   }
-
   return mutedUsers
     .map((item, index) => ({ item, index }))
     .sort((a, b) => {

@@ -183,6 +183,7 @@ export function buildCombinedAudienceEarningsChart({
   audiencePoints = [],
   earningsBars = [],
   eventMarkers = [],
+  cardClassName = "",
 }) {
   const audience = Array.isArray(audiencePoints) ? audiencePoints : [];
   const earnings = Array.isArray(earningsBars) ? earningsBars : [];
@@ -203,10 +204,11 @@ export function buildCombinedAudienceEarningsChart({
       ${peakBadgeHtml}
     </div>
   `;
+  const cardClass = `scm-cyber-card${cardClassName ? ` ${clean(cardClassName)}` : ""}`;
 
   if (audience.length === 0 && earnings.length === 0) {
     return `
-      <div class="scm-cyber-card" style="border:1px solid #2b3450; border-radius:12px; background:linear-gradient(145deg,#1b2138,#151a2d);">
+      <div class="${cardClass}" style="border:1px solid #2b3450; border-radius:12px; background:linear-gradient(145deg,#1b2138,#151a2d);">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
           <strong style="color:#e2e8f0; font-size:12px;">${clean(title)}</strong>
           ${headerBadgesHtml}
@@ -254,6 +256,7 @@ export function buildCombinedAudienceEarningsChart({
     title,
     subtitle,
     peakViewers,
+    cardClassName,
   });
 
   const audienceMap = new Map(audience.map((point) => [normalizeLabel(point.label), point]));
@@ -489,7 +492,7 @@ export function buildCombinedAudienceEarningsChart({
   ])];
   const hasOtherEventMarkers = events.some((event) => !event.showBoundary);
   return `
-    <div class="scm-cyber-card" style="border:1px solid #2b3450; border-radius:12px; background:linear-gradient(145deg,#1b2138,#151a2d);">
+    <div class="${cardClass}" style="border:1px solid #2b3450; border-radius:12px; background:linear-gradient(145deg,#1b2138,#151a2d);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px;">
         <strong style="color:#e2e8f0; font-size:12px;">${clean(title)}</strong>
         ${headerBadgesHtml}

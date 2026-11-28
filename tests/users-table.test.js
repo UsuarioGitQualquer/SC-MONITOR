@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildUsersTableHtml } from "../src/ui/users/users-table.js";
+import {
+  getUserClassification,
+  setUserClassification,
+} from "../src/core/user-classifications.js";
 
 const today = "2026-11-20";
 
@@ -60,4 +64,33 @@ test("renders visit durations and escapes usernames", () => {
   assert.match(html, /2m 0s/);
   assert.match(html, /Total: 2m 30s \(2x\)/);
   assert.doesNotMatch(html, /<img src=x/);
+});
+
+test("renders manual whitelist and blacklist choices for every listed user", () => {
+  const html = buildUsersTableHtml(
+    {
+      user: { name: "ReturningUser", isListed: true },
+    },
+    "all",
+    today,
+    1000,
+    { "user:returninguser": "blacklist" },
+  );
+
+  assert.match(html, /Classificação manual do usuário/);
+  assert.match(html, /<option value="blacklist" selected>Blacklist<\/option>/);
+  assert.match(html, /<option value="whitelist" >Whitelist<\/option>/);
+  assert.match(buildUsersTableHtml({}, "all", today), /colspan="6"/);
+});
+
+test("stores exactly one case-insensitive manual classification per username", () => {
+  const white = setUserClassification({}, "KnownUser", "whitelist");
+  assert.equal(getUserClassification(white, "knownuser"), "whitelist");
+
+  const black = setUserClassification(white, "KNOWNUSER", "blacklist");
+  assert.equal(getUserClassification(black, "KnownUser"), "blacklist");
+  assert.equal(getUserClassification(white, "KnownUser"), "whitelist");
+
+  const cleared = setUserClassification(black, "knownuser", "");
+  assert.equal(getUserClassification(cleared, "KnownUser"), "");
 });

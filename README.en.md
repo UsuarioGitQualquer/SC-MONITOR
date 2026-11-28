@@ -1,4 +1,4 @@
-SC MONITOR - VERSION 5.0.3
+SC MONITOR - VERSION 5.1.0
 ========================================================================
 
        Local audience, chat, tips, goals, and moderation dashboard
@@ -8,12 +8,34 @@ SC MONITOR - VERSION 5.0.3
 
 SC Monitor is a Chromium browser extension that monitors activity in
 Stripchat rooms in real time. Data is processed and stored locally in the
-browser. Version 5.0.3 improves offline status and chat activity detection so
-automatic notifications and updates to existing messages do not prevent an
-offline live from ending after two minutes without new real chat messages. It
-retains the 5.0 improvements: better data stability during long broadcasts and
-analysis with heatmaps, audience efficiency, league engagement, and a
-combined goals-and-shows timeline.
+browser. Version 5.1.0 expands reports and safety features with heuristic
+behavior alerts, manual user lists, and moderation records grouped by user. It
+also improves combined earnings and audience charts. It retains the offline
+detection improvements from 5.0.3 and the analytics introduced in 5.0.
+
+
+------------------------------------------------------------------------
+📌 VERSION 5.1.0 HIGHLIGHTS
+------------------------------------------------------------------------
+
+USER-CENTERED REPORTS AND SAFETY
+
+   - Period reports covering two or more days show daily token earnings and
+     average viewers in a full-width chart. The hourly event and moderation
+     timeline uses a shared scale so bar heights are comparable.
+
+   - Muted users and moderation records appear in one card, grouped by user.
+     Details expand per user, and the origin identifies automatically
+     confirmed mutes.
+
+   - Manual classifications let you organize users into a whitelist or
+     blacklist from the user list and reports. These labels support review;
+     they do not prove malicious behavior.
+
+   - Heuristic alerts highlight unusual behavior, such as a prolonged stay
+     without messages or tokens combined with generic usernames or synchronized
+     entries and exits. These are review signals, not proof of bots or
+     recording.
 
 
 ------------------------------------------------------------------------
@@ -82,6 +104,14 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      generic username patterns, and synchronized departures/returns during
      restricted shows.
 
+   - Additional atypical-behavior alerts assess users outside gray accounts
+     after a prolonged stay without messages or tokens, considering username
+     patterns and synchronized entries or exits. These are heuristics for
+     review, not bot confirmations.
+
+   - Whitelist and blacklist are manual per-user labels for organization and
+     review. They do not prove recording or malicious behavior.
+
 
 5. ANALYTICS DASHBOARDS (ACTIVE SESSION AND DAILY SUMMARY)
 
@@ -135,10 +165,11 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
    - The extension can attempt to mute a user through a confirmation dialog
      and keeps a complete history (PENDING, SUCCESS, or FAILURE).
 
-   - The Moderation tab shows messages from the current day. Reports retain
-     history from other days, including messages sent by muted users. In a
-     period report, muted-user details can be removed only from the selected
-     period without changing aggregate totals.
+   - The Moderation tab shows messages from the current day. Reports group
+     muted users and moderation records by user, with expandable details and
+     an automatic-mute label when confirmation was recorded. In a period
+     report, details can be removed from the selected period without changing
+     aggregate totals.
 
    - Muted users are robustly detected in chat (.user-muted-message), with
      the author, moderator, and most recently captured message recorded.
@@ -303,9 +334,9 @@ TABS
 
    - 👥 Users: shows audience counts, new and returning users, leagues, the
      listed-user chart, and the user list with tokens, tips, and messages.
-     Filters show everyone, new users, or returning users. It also shows
-     suspected viewers according to heuristic criteria; this does not confirm
-     that an account is a bot.
+     Filters show everyone, new users, or returning users. It also supports
+     manual whitelist/blacklist labels and heuristic unusual-behavior alerts;
+     these do not confirm that an account is a bot.
 
    - 💰 Events: brings together captured events such as tips, content
      purchases, menu items, goals, and shows. Filters separate all events,
@@ -370,8 +401,8 @@ PANEL CONTROLS
 ```text
 site_monitor/
 
-├── manifest.json            # Chromium Manifest V3 extension configuration (v5.0)
-├── README.txt               # Official project documentation
+├── manifest.json            # Chromium Manifest V3 extension configuration (v5.1.0)
+├── README.md                # Main project documentation
 ├── README.en.md             # English documentation
 ├── README.es.md             # Spanish documentation
 ├── reports.html             # Dedicated reports page
@@ -389,8 +420,12 @@ site_monitor/
 │   │   ├── configuration.js # Startup defaults and temporary-option cleanup
 │   │   ├── backup.js        # JSON backup validation and format
 │   │   ├── room-king.js     # Reconciles current king with site and chat values
+│   │   ├── chat-activity.js # Detects new real chat messages
+│   │   ├── offline-monitor.js # Detects offline state and automatic stopping
 │   │   ├── storage.js       # Storage interface through the service worker
-│   │   └── ui-refresh.js    # UI updates decoupled from domain modules
+│   │   ├── ui-refresh.js    # UI updates decoupled from domain modules
+│   │   ├── user-behavior.js # Heuristics for unusual behavior
+│   │   └── user-classifications.js # Manual per-user labels
 │   ├── modules/
 │   │   ├── auto-collector.js # Tab switching and automatic collection cycle
 │   │   ├── events.js        # Reads messages, tips, plugins, and shows
@@ -398,6 +433,9 @@ site_monitor/
 │   │   └── parsers.js       # DOM extractors for goals, king, users, and leagues
 │   ├── ui/
 │   │   ├── panel.js         # Panel navigation, state, and orchestration
+│   │   ├── manual-entry-draft.js # Manual earnings drafts
+│   │   ├── manual-entry-storage.js # Manual earnings persistence
+│   │   ├── donor-utils.js   # Donor data utilities
 │   │   ├── panel-events-controller.js # Events tab summaries, filters, and data
 │   │   ├── panel-report-controller.js # Report tab state and integration
 │   │   ├── panel-report-workspace.js # Loads and renders reports in the panel
@@ -410,6 +448,7 @@ site_monitor/
 │   │   ├── reports-view.js  # Detailed report rendering
 │   │   ├── report-charts.js # Charts and report granularity controls
 │   │   ├── report-data.js   # Time aggregation and report metrics
+│   │   ├── report-view-state.js # Report filters and selection state
 │   │   ├── history/
 │   │   │   └── history-table.js # History table rendering
 │   │   ├── users/
@@ -425,7 +464,8 @@ site_monitor/
 │   │   └── export/
 │   │       └── csv-export.js # CSV report generation and download
 │   └── utils/
-│       └── helpers.js       # Utilities (string sanitizers, formatters)
+│       ├── helpers.js       # Utilities (string sanitizers, formatters)
+│       └── i18n.js          # Interface translations
 └── tests/                   # Regression tests using the native Node.js runner
 ```
 
@@ -435,7 +475,8 @@ REGRESSION TESTS
    - Requires Node.js 18 or later. Run `npm test` from the project root.
    - Tests use the native Node.js runner and add no third-party dependencies.
    - The suite covers storage and backups, persistence, reports, event
-     collection, room-king history, and panel resizing.
+     collection, user behavior and classification, room-king history, and
+     panel resizing.
 
 
 ------------------------------------------------------------------------

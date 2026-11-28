@@ -1,5 +1,9 @@
 import { clean } from "../utils/helpers.js";
 import {
+  getUserClassification,
+  getUserClassificationEntries,
+} from "../core/user-classifications.js";
+import {
   buildAudienceLeagueChart,
   buildInteractiveBarsSvg,
   buildNeonDonutGauge,
@@ -409,20 +413,56 @@ function buildTicketShowBreakdown(ticketShows = [], compact = false) {
   `;
 }
 
-function buildTimedShowRow(show, index, showName, compact = false, grouped = false) {
+function buildShowParticipantAssociationForm(show, showName, context) {
+  const showType = showName === "Show Privado"
+    ? "private"
+    : showName === "Show Exclusivo"
+      ? "exclusive"
+      : "";
+  if (!showType || !show?.id || !context?.modelId || !context?.dateKey) return "";
+
+  return `
+    <form class="daily-show-association-form" data-show-participant-form
+      data-model-id="${escapeAttribute(context.modelId)}"
+      data-date-key="${escapeAttribute(context.dateKey)}"
+      data-scope="${escapeAttribute(context.scope || "day")}"
+      data-session-id="${escapeAttribute(context.sessionId || "")}"
+      data-show-id="${escapeAttribute(show.id)}"
+      data-show-type="${showType}"
+      data-show-started-at="${escapeAttribute(show.startedAt || "")}">
+      <label>Associar usuário
+        <input type="text" name="username" maxlength="64" autocomplete="off"
+          value="${escapeAttribute(show.associatedUser || "")}"
+          placeholder="Nome de usuário">
+      </label>
+      <button type="submit">Salvar</button>
+      <span data-show-participant-status aria-live="polite"></span>
+    </form>
+  `;
+}
+
+function buildTimedShowRow(
+  show,
+  index,
+  showName,
+  compact = false,
+  grouped = false,
+  participantAssociationContext = null,
+) {
   return `
     <article class="daily-ticket-show${compact ? " daily-ticket-show--compact" : ""}">
       <h4>${grouped
         ? `<span>Show #${index + 1}</span>`
         : `<span>${showName}</span> <span>#${index + 1}${formatShowDate(show.dateKey) ? ` · ${formatShowDate(show.dateKey)}` : ""}</span>`}</h4>
       ${compact
-        ? `<span class="daily-ticket-show-summary"><small>Horário:</small> ${formatShowTime(show.startedAt)}–${formatShowTime(show.endedAt)} · <small>Ganho:</small> ${formatShowTokens(show.earnings)} tk</span>`
+        ? `<span class="daily-ticket-show-summary"><small>Horário:</small> ${formatShowTime(show.startedAt)}–${formatShowTime(show.endedAt)}${show.associatedUser ? ` · <small>Usuário:</small> ${clean(show.associatedUser)}` : ""} · <small>Ganho:</small> ${formatShowTokens(show.earnings)} tk</span>`
         : `
           <span><small>Início:</small> ${formatShowTime(show.startedAt)}</span>
           <span><small>Fim:</small> ${formatShowTime(show.endedAt)}</span>
           <span><small>Ganho estimado:</small> ${formatShowTokens(show.earnings)} tk</span>
         `}
       ${buildShowParticipantsDetails(show.participants, show.participantEntries, { compact })}
+      ${buildShowParticipantAssociationForm(show, showName, participantAssociationContext)}
     </article>
   `;
 }
@@ -441,14 +481,22 @@ function buildGroupShowBreakdown(groupShows = [], compact = false) {
   `;
 }
 
-function buildTimedShowBreakdown(title, showName, shows = [], compact = false) {
+function buildTimedShowBreakdown(
+  title,
+  showName,
+  shows = [],
+  compact = false,
+  participantAssociationContext = null,
+) {
   if (!shows.length) return "";
   const compactTitle = title.replace("Detalhamento dos ", "");
   return `
     <div class="daily-ticket-show-breakdown">
       <h3>${compact ? compactTitle : title}</h3>
       <div class="daily-ticket-show-grid${compact ? " daily-ticket-show-grid--compact" : ""}">
-        ${shows.map((show, index) => buildTimedShowRow(show, index, showName, compact)).join("")}
+        ${shows.map((show, index) =>
+          buildTimedShowRow(show, index, showName, compact, false, participantAssociationContext)
+        ).join("")}
       </div>
     </div>
   `;
@@ -546,7 +594,11 @@ function buildDailyShowCountsCard(
   showCounts = {},
   showStats = {},
   title = "Shows realizados no dia",
-  { compact = false, groupByDate = false } = {},
+  {
+    compact = false,
+    groupByDate = false,
+    participantAssociationContext = null,
+  } = {},
 ) {
   const counts = [
     ["Ticket show", "ticket"],
@@ -579,12 +631,14 @@ function buildDailyShowCountsCard(
             "Show Privado",
             showStats.private?.privateShows,
             compact,
+            participantAssociationContext,
           )}
           ${buildTimedShowBreakdown(
             "Detalhamento dos Shows Exclusivos",
             "Show Exclusivo",
             showStats.exclusive?.exclusiveShows,
             compact,
+            participantAssociationContext,
           )}
           ${buildGroupShowBreakdown(showStats.group?.groupShows, compact)}
         `}
@@ -811,6 +865,8 @@ function buildPopularItemsChart(
 
 function buildSafetyTables({
   suspectRows = [],
+  behavioralRows = [],
+  userClassifications = {},
   mutedRows = [],
   mutedLogRows = [],
   moderationLogCount = 0,
@@ -820,6 +876,7 @@ function buildSafetyTables({
   moderationLogs = [],
   modelId = "",
   enableSuspectRemoval = false,
+  enableUserClassificationEdit = false,
   enableMutedRemoval = false,
   enableModerationRemoval = false,
   scope = "no per\u00edodo",
@@ -847,29 +904,79 @@ function buildSafetyTables({
       </section>
     `
     : "";
-  const mutedHtml = mutedRows.length
+  const classificationOptions = (selected) => `
+    <option value="" ${selected === "" ? "selected" : ""}>Sem classificação</option>
+    <option value="whitelist" ${selected === "whitelist" ? "selected" : ""}>Whitelist</option>
+    <option value="blacklist" ${selected === "blacklist" ? "selected" : ""}>Blacklist</option>
+  `;
+  const classificationSelect = (username, selected, className = "report-user-classification") => `
+    <select class="${className}" data-scm-i18n data-model-id="${escapeAttribute(modelId)}" data-username="${escapeAttribute(username)}" aria-label="Classificação manual do usuário">
+      ${classificationOptions(selected)}
+    </select>
+  `;
+  const behavioralHtml = behavioralRows.length
     ? `
       <section class="report-card">
-        <h2>Usu\u00e1rios silenciados</h2>
+        <h2>Comportamento atípico — usuários fora das contas cinzas</h2>
+        <p>Heurística de presença prolongada sem mensagens ou tokens, nome genérico/numérico e entradas ou saídas sincronizadas. É um sinal para revisão; não comprova gravação de tela.</p>
         <div class="report-table-wrap">
           <table>
-            <thead><tr><th>Usu\u00e1rio</th><th>Por</th><th>Data da \u00faltima mensagem</th><th>\u00daltima mensagem</th>${enableMutedRemoval ? "<th>A\u00e7\u00e3o</th>" : ""}</tr></thead>
-            <tbody>${mutedRows.slice(0, 20).map((muted) => `
-              <tr>
-                <td>${clean(muted.username)}</td>
-                <td>${clean(muted.mutedBy || "—")}</td>
-                <td>${muted.dateKey
-                  ? `${muted.dateKey.slice(8, 10)}/${muted.dateKey.slice(5, 7)}/${muted.dateKey.slice(0, 4)}`
-                  : "—"}</td>
-                <td>${clean(muted.lastMessage || "—")}</td>
-                ${enableMutedRemoval
-                  ? `<td><button type="button" class="report-delete-muted-user" data-model-id="${escapeAttribute(modelId)}" data-username="${escapeAttribute(muted.username)}" data-start-date="${escapeAttribute(start)}" data-end-date="${escapeAttribute(end)}" title="Apagar registros deste usuário no período" aria-label="Apagar registros de ${escapeAttribute(muted.username)} neste período">×</button></td>`
-                  : ""}
-              </tr>
-            `).join("")}</tbody>
+            <thead><tr><th>Usuário</th><th>Liga</th><th style="text-align:right;">Tempo</th><th>Sinais</th><th style="text-align:right;">Dias</th><th style="text-align:right;">Pontuação</th>${enableUserClassificationEdit ? "<th>Classificação</th>" : ""}</tr></thead>
+            <tbody>${behavioralRows.slice(0, 50).map((user) => {
+              const classification = getUserClassification(userClassifications, user.username);
+              return `
+                <tr>
+                  <td>${clean(user.username)}</td>
+                  <td>${clean(user.league || "—")}</td>
+                  <td style="text-align:right;">${Number(user.timeInRoomMinutes) || 0} min</td>
+                  <td>${clean(user.suspicionLevel || "—")} · ${Number(user.messages) || 0} msgs / ${Number(user.tokens) || 0} tk</td>
+                  <td style="text-align:right;">${Number(user.days) || 1}</td>
+                  <td style="text-align:right;">${Math.round(Number(user.suspicionScore) || 0)}</td>
+                  ${enableUserClassificationEdit
+                    ? `<td>${classificationSelect(user.username, classification)}</td>`
+                    : ""}
+                </tr>
+              `;
+            }).join("")}</tbody>
           </table>
         </div>
-        ${enableMutedRemoval ? '<p class="muted-delete-status" role="status" aria-live="polite"></p>' : ""}
+      </section>
+    `
+    : "";
+  const classificationEntries = getUserClassificationEntries(userClassifications);
+  const classificationHtml = enableUserClassificationEdit || classificationEntries.length
+    ? `
+      <section class="report-card">
+        <h2>Whitelist e blacklist</h2>
+        <p>Marcações manuais para organização e revisão; não indicam nem comprovam gravação.</p>
+        ${enableUserClassificationEdit ? `
+          <form data-user-classification-form data-model-id="${escapeAttribute(modelId)}" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <input name="username" type="text" required maxlength="100" placeholder="Nick do usuário" aria-label="Nick do usuário">
+            <select name="classification" aria-label="Lista de classificação">
+              <option value="whitelist">Whitelist</option>
+              <option value="blacklist">Blacklist</option>
+            </select>
+            <button type="submit">Adicionar</button>
+          </form>
+          <p data-user-classification-status role="status" aria-live="polite"></p>
+        ` : ""}
+        ${classificationEntries.length ? `
+          <div class="report-table-wrap">
+            <table>
+              <thead><tr><th>Usuário</th><th>Lista</th>${enableUserClassificationEdit ? "<th>Ação</th>" : ""}</tr></thead>
+              <tbody>${classificationEntries.slice(0, 100).map(({ username, classification }) => `
+                <tr>
+                  <td>${clean(username)}</td>
+                  <td>${enableUserClassificationEdit
+                    ? classificationSelect(username, classification, "report-user-classification")
+                    : classification === "whitelist" ? "Whitelist" : "Blacklist"}</td>
+                  ${enableUserClassificationEdit ? "<td>Selecione “Sem classificação” para remover.</td>" : ""}
+                </tr>
+              `).join("")}</tbody>
+            </table>
+          </div>
+          ${classificationEntries.length > 100 ? "<p>Exibindo os primeiros 100 usuários classificados.</p>" : ""}
+        ` : "<p>Nenhum usuário classificado ainda.</p>"}
       </section>
     `
     : "";
@@ -877,69 +984,221 @@ function buildSafetyTables({
     .slice()
     .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
   const visibleMutedHistoryRows = mutedHistoryRows.slice(0, 200);
-  const mutedHistoryHtml = visibleMutedHistoryRows.length
+  const moderationLogsByUser = new Map();
+  moderationLogs.forEach((log) => {
+    const username = String(log.user || "").trim();
+    const normalized = username.toLocaleLowerCase();
+    if (!normalized) return;
+    const userLogs = moderationLogsByUser.get(normalized) || [];
+    userLogs.push(log);
+    moderationLogsByUser.set(normalized, userLogs);
+  });
+  const mutedHistoryByUser = new Map();
+  visibleMutedHistoryRows.forEach((muted) => {
+    const username = String(muted.username || "").trim();
+    const normalized = username.toLocaleLowerCase();
+    if (!normalized) return;
+    const userHistory = mutedHistoryByUser.get(normalized) || [];
+    userHistory.push(muted);
+    mutedHistoryByUser.set(normalized, userHistory);
+  });
+  const displayedMutedRows = mutedRows.slice(0, 20).map((muted) => ({
+    ...muted,
+    hasMutedRecord: true,
+  }));
+  const displayedMutedUsers = new Set(
+    displayedMutedRows.map((muted) => String(muted.username || "").trim().toLocaleLowerCase()),
+  );
+  visibleMutedHistoryRows.forEach((muted) => {
+    const username = String(muted.username || "").trim();
+    const normalized = username.toLocaleLowerCase();
+    if (!normalized || displayedMutedUsers.has(normalized)) return;
+    displayedMutedUsers.add(normalized);
+    displayedMutedRows.push({
+      username,
+      mutedBy: muted.mutedBy || "",
+      dateKey: muted.dateKey || "",
+      timestamp: Number(muted.timestamp) || 0,
+      lastMessage: muted.lastMessage || "",
+      hasMutedRecord: true,
+    });
+  });
+  moderationLogs.forEach((log) => {
+    const username = String(log.user || "").trim();
+    const normalized = username.toLocaleLowerCase();
+    if (!normalized || displayedMutedUsers.has(normalized)) return;
+    displayedMutedUsers.add(normalized);
+    displayedMutedRows.push({
+      username,
+      mutedBy: "",
+      dateKey: String(log.dateKey || ""),
+      timestamp: Number(log.timestamp) || 0,
+      lastMessage: String(log.message || ""),
+      hasMutedRecord: false,
+    });
+  });
+  const buildMutedMessageDetails = (muted) => {
+    const normalized = String(muted.username || "").trim().toLocaleLowerCase();
+    const userHistory = mutedHistoryByUser.get(normalized) || [];
+    const userModerationLogs = moderationLogsByUser.get(normalized) || [];
+    const messages = userHistory.map((entry) => ({
+      dateKey: entry.dateKey || "",
+      timestamp: Number(entry.timestamp) || 0,
+      time: entry.time || "",
+      mutedBy: entry.mutedBy || muted.mutedBy || "",
+      message: entry.lastMessage ||
+        (Array.isArray(entry.recentMessages) ? entry.recentMessages.join(" · ") : "") ||
+        "—",
+      moderationLog: null,
+    }));
+    userModerationLogs.forEach((log) => {
+      const logMessage = String(log.message || "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+      const logDateKey = String(log.dateKey || "");
+      const duplicate = messages.find((entry) =>
+        !entry.moderationLog &&
+        entry.dateKey === logDateKey &&
+        entry.message.replace(/\s+/g, " ").trim().toLocaleLowerCase() === logMessage,
+      );
+      if (duplicate) {
+        duplicate.moderationLog = log;
+      } else {
+        messages.push({
+          dateKey: logDateKey,
+          timestamp: Number(log.timestamp) || 0,
+          time: String(log.time || ""),
+          mutedBy: "",
+          message: String(log.message || log.detail || "—"),
+          moderationLog: log,
+        });
+      }
+    });
+    if (!userHistory.length && !userModerationLogs.length) {
+      (Array.isArray(muted.recentMessages) ? muted.recentMessages : [])
+        .map((message) => String(message || "").trim())
+        .filter(Boolean)
+        .slice(0, 2)
+        .forEach((message) => messages.push({
+          dateKey: muted.dateKey || "",
+          timestamp: Number(muted.timestamp) || 0,
+          time: String(muted.time || ""),
+          mutedBy: muted.mutedBy || "",
+          message,
+          moderationLog: null,
+        }));
+    }
+    if (!messages.length && muted.lastMessage) {
+      messages.push({
+        dateKey: muted.dateKey || "",
+        timestamp: Number(muted.timestamp) || 0,
+        time: String(muted.time || ""),
+        mutedBy: muted.mutedBy || "",
+        message: String(muted.lastMessage),
+        moderationLog: null,
+      });
+    }
+    messages.sort((a, b) => b.timestamp - a.timestamp);
+    if (!messages.length) return "—";
+    return `
+      <details class="muted-user-messages">
+        <summary>Ver registros (${messages.length})</summary>
+        <div class="muted-user-message-list">
+          ${messages.map((entry) => {
+            const log = entry.moderationLog;
+            const autoConfirmed = String(log?.status || "").toUpperCase() === "SUCESSO" &&
+              /silenciamento confirmado pelo stripchat/i.test(String(log?.detail || ""));
+            const status = log
+              ? `${clean(log.status || "Registro")} · ${autoConfirmed ? "Silenciado automaticamente" : clean(log.detail || "Ação registrada")}`
+              : "";
+            const time = entry.timestamp
+              ? new Date(entry.timestamp).toLocaleTimeString("pt-BR", {
+                timeZone: "America/Sao_Paulo",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              })
+              : String(entry.time || "");
+            const deleteButton = enableModerationRemoval && log?.id && /^\d{4}-\d{2}-\d{2}$/.test(entry.dateKey)
+              ? `<button type="button" class="report-delete-moderation-log" data-model-id="${escapeAttribute(modelId)}" data-entry-date="${escapeAttribute(entry.dateKey)}" data-log-id="${escapeAttribute(log.id)}" data-log-user="${escapeAttribute(log.user || "")}" title="Apagar registro de moderação" aria-label="Apagar registro de ${escapeAttribute(log.user || "usuário")}">×</button>`
+              : "";
+            return `
+              <div class="muted-user-message">
+                <small>${entry.dateKey
+                  ? `${entry.dateKey.slice(8, 10)}/${entry.dateKey.slice(5, 7)}/${entry.dateKey.slice(0, 4)}`
+                  : "Data indispon\u00edvel"}${time ? ` · ${clean(time)}` : ""}${entry.mutedBy ? ` · Por: ${clean(entry.mutedBy)}` : ""}</small>
+                ${status ? `<small>${status}</small>` : ""}
+                <span>${clean(entry.message)} ${deleteButton}</span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </details>
+    `;
+  };
+  const getMuteOrigin = (muted) => {
+    const normalized = String(muted.username || "").trim().toLocaleLowerCase();
+    const logs = moderationLogsByUser.get(normalized) || [];
+    if (logs.some((log) =>
+      String(log.status || "").toUpperCase() === "SUCESSO" &&
+      /silenciamento confirmado pelo stripchat/i.test(String(log.detail || "")),
+    )) return "Silenciado automaticamente";
+    if (logs.some((log) =>
+      String(log.status || "").toUpperCase() === "SUCESSO" &&
+      /j\u00e1 aparecia como silenciado/i.test(String(log.detail || "")),
+    )) return "Já estava silenciado";
+    if (logs.some((log) => String(log.status || "").toUpperCase() === "FALHA")) {
+      return "Tentativa não confirmada";
+    }
+    if (logs.some((log) => String(log.status || "").toUpperCase() === "PENDENTE")) {
+      return "Pendente";
+    }
+    if (logs.length) return "Ação registrada";
+    return "Manual";
+  };
+  const mutedHistoryLimitNote = mutedHistoryRows.length > visibleMutedHistoryRows.length
+    ? `<p>Mostrando as 200 mensagens mais recentes de ${mutedHistoryRows.length} registros.</p>`
+    : "";
+  const mutedRowsHtml = displayedMutedRows.length
     ? `
-      <section class="report-card">
-        <h2>Mensagens dos usu\u00e1rios silenciados</h2>
-        <details>
-          <summary>Ver mensagens registradas (${mutedHistoryRows.length})</summary>
-          ${mutedHistoryRows.length > visibleMutedHistoryRows.length
-            ? `<p>Mostrando as 200 mensagens mais recentes de ${mutedHistoryRows.length} registros.</p>`
-            : ""}
-          <div class="report-table-wrap">
-            <table>
-              <thead><tr><th>Data</th><th>Usu\u00e1rio</th><th>Por</th><th>Mensagem</th></tr></thead>
-              <tbody>${visibleMutedHistoryRows.map((muted) => `
-                <tr>
-                  <td>${muted.dateKey
-                    ? `${muted.dateKey.slice(8, 10)}/${muted.dateKey.slice(5, 7)}/${muted.dateKey.slice(0, 4)}`
-                    : "—"}</td>
-                  <td>${clean(muted.username)}</td>
-                  <td>${clean(muted.mutedBy || "—")}</td>
-                  <td>${clean(muted.lastMessage || (Array.isArray(muted.recentMessages) ? muted.recentMessages.join(" · ") : "") || "—")}</td>
-                </tr>
-              `).join("")}</tbody>
-            </table>
-          </div>
-        </details>
-      </section>
+      <div class="report-table-wrap">
+        <table>
+          <thead><tr><th>Usu\u00e1rio</th><th>Por</th><th>Data da \u00faltima mensagem</th><th>Silenciamento</th><th>Registros</th>${enableMutedRemoval ? "<th>A\u00e7\u00e3o</th>" : ""}</tr></thead>
+          <tbody>${displayedMutedRows.map((muted) => `
+            <tr>
+              <td>${clean(muted.username)}</td>
+              <td>${clean(muted.mutedBy || "—")}</td>
+              <td>${muted.dateKey
+                ? `${muted.dateKey.slice(8, 10)}/${muted.dateKey.slice(5, 7)}/${muted.dateKey.slice(0, 4)}`
+                : "—"}</td>
+              <td>${clean(getMuteOrigin(muted))}</td>
+              <td>${buildMutedMessageDetails(muted)}</td>
+              ${enableMutedRemoval && muted.hasMutedRecord
+                ? `<td><button type="button" class="report-delete-muted-user" data-model-id="${escapeAttribute(modelId)}" data-username="${escapeAttribute(muted.username)}" data-start-date="${escapeAttribute(start)}" data-end-date="${escapeAttribute(end)}" title="Apagar registros deste usuário no período" aria-label="Apagar registros de ${escapeAttribute(muted.username)} neste período">×</button></td>`
+                : enableMutedRemoval ? "<td>—</td>" : ""}
+            </tr>
+          `).join("")}</tbody>
+        </table>
+      </div>
     `
     : "";
-  const moderationRows = moderationLogs
-    .slice()
-    .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
-    .map((log) => {
-      const logId = String(log.id || "");
-      const dateKey = String(log.dateKey || "");
-      const timestamp = Number(log.timestamp) || 0;
-      const when = log.time || (timestamp
-        ? new Date(timestamp).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
-        : dateKey);
-      const deleteButton = enableModerationRemoval && logId && /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
-        ? `<button type="button" class="report-delete-moderation-log" data-model-id="${escapeAttribute(modelId)}" data-entry-date="${escapeAttribute(dateKey)}" data-log-id="${escapeAttribute(logId)}" data-log-user="${escapeAttribute(log.user || "")}" title="Apagar registro de moderação" aria-label="Apagar registro de ${escapeAttribute(log.user || "usuário")}">×</button>`
-        : "";
-      return `
-        <tr>
-          <td>${clean(when)}</td>
-          <td>${clean(log.user || "—")}</td>
-          <td>${clean(log.status || "—")}</td>
-          <td>${clean(log.message || "—")}</td>
-          ${enableModerationRemoval ? `<td>${deleteButton}</td>` : ""}
-        </tr>
-      `;
-    })
-    .join("");
-  const moderationActionHeader = enableModerationRemoval ? "<th>A\u00e7\u00e3o</th>" : "";
-  const moderationDetails = moderationLogs.length
-    ? `<details><summary>Ver registros detalhados (${moderationLogs.length})</summary><div class="report-table-wrap"><table><thead><tr><th>Data/hora</th><th>Usu\u00e1rio</th><th>Status</th><th>Mensagem</th>${moderationActionHeader}</tr></thead><tbody>${moderationRows}</tbody></table></div></details>`
+  const moderationSummary = moderationLogCount > 0 || moderationLogs.length > 0
+    ? `<p>Modera\u00e7\u00e3o autom\u00e1tica: ${moderationLogCount} tentativa(s), ${moderationSuccessCount} confirmada(s), ${moderationFailureCount} falha(s) e ${moderationPendingCount} pendente(s).</p>`
     : "";
   const moderationDeleteNote = enableModerationRemoval && moderationLogs.length
     ? '<p class="timeline-delete-status" role="status" aria-live="polite"></p><small>Apagar um registro remove apenas o detalhe; os totais agregados permanecem iguais.</small>'
     : "";
-  const moderationHtml = moderationLogCount > 0 || moderationLogs.length > 0
-    ? `<section class="report-card"><h2>Modera\u00e7\u00e3o</h2><p>${moderationLogCount} tentativa(s), ${moderationSuccessCount} confirmada(s), ${moderationFailureCount} falha(s) e ${moderationPendingCount} pendente(s).</p>${moderationDetails}${moderationDeleteNote}</section>`
+  const mutedHtml = displayedMutedRows.length || moderationLogCount > 0 || moderationLogs.length > 0
+    ? `
+      <section class="report-card">
+        <h2>Usu\u00e1rios silenciados</h2>
+        ${moderationSummary}
+        ${mutedHistoryLimitNote}
+        ${mutedRowsHtml}
+        ${enableMutedRemoval && mutedRows.length ? '<p class="muted-delete-status" role="status" aria-live="polite"></p>' : ""}
+        ${moderationDeleteNote}
+      </section>
+    `
     : "";
-  return `${suspectHtml}${mutedHtml}${mutedHistoryHtml}${moderationHtml}`;
+  return `${suspectHtml}${behavioralHtml}${classificationHtml}${mutedHtml}`;
 }
 
 export function buildDailyAdditionalMetricsHtml(
@@ -949,7 +1208,11 @@ export function buildDailyAdditionalMetricsHtml(
   enableSuspectRemoval = false,
   activityRankings = {},
   leadingChart = "",
-  { showSafetyTables = true } = {},
+  {
+    showSafetyTables = true,
+    enableUserClassificationEdit = false,
+    topDonorsTable = "",
+  } = {},
 ) {
   const showMenuRanking = activityRankings.menu ?? true;
   const showRouletteRanking = activityRankings.roulette ?? true;
@@ -986,6 +1249,9 @@ export function buildDailyAdditionalMetricsHtml(
     ...suspect,
     days: 1,
   }));
+  const behavioralRows = Array.isArray(report.behavioralAlerts)
+    ? report.behavioralAlerts.map((alert) => ({ ...alert, days: 1 }))
+    : [];
   const mutedRows = (Array.isArray(report.mutedUsers) ? report.mutedUsers : []).map((muted) => ({
     ...muted,
     days: 1,
@@ -1006,7 +1272,12 @@ export function buildDailyAdditionalMetricsHtml(
   const safetyTables = showSafetyTables
     ? buildSafetyTables({
       suspectRows,
+      behavioralRows,
+      userClassifications: report.userClassifications,
+      modelId: report.modelId,
+      enableUserClassificationEdit,
       mutedRows,
+      moderationLogs: logs,
       moderationLogCount,
       moderationSuccessCount: successCount,
       moderationFailureCount: failureCount,
@@ -1036,15 +1307,22 @@ export function buildDailyAdditionalMetricsHtml(
   );
   const activityRankingsHtml = buildReportChartGroup(
     "Gorjetas e eventos",
-    "Itens mais frequentes entre gorjetas, menu e roleta.",
+    "Principais doadores e itens mais frequentes entre gorjetas, menu e roleta.",
     "events",
     [
       showTipRanking ? topTipsChart : "",
       showRouletteRanking ? rouletteChart : "",
       showMenuRanking ? menuChart : "",
+      topDonorsTable,
     ],
   );
-  return `${leagueChartHtml}${activityRankingsHtml}${audienceStats}${safetyTables}`;
+  const safetySection = buildReportChartGroup(
+    "Segurança",
+    "Suspeitas, comportamento atípico e classificações manuais de usuários.",
+    "moderation",
+    [safetyTables],
+  );
+  return `${leagueChartHtml}${activityRankingsHtml}${audienceStats}${safetySection}`;
 }
 
 function buildSessionComparisonTable(sessionA, sessionB, dateBr, timeStepMin = 60) {
@@ -1188,6 +1466,8 @@ export function buildSessionReportHtml({
   modelId = "",
   modelName = "",
   session,
+  userClassifications = {},
+  enableUserClassificationEdit = false,
   dayShowStats = {},
   comparisonSession = null,
   timeBars = [],
@@ -1286,12 +1566,30 @@ export function buildSessionReportHtml({
       sessionShowStats,
       "Shows registrados nesta live",
       "Quantidade, ganhos estimados e participantes dos shows desta live.",
+      {
+        participantAssociationContext: {
+          modelId,
+          dateKey,
+          scope: "live",
+          sessionId: session.sessionId,
+        },
+      },
     )}
     ${sessionInsights}
     ${buildSessionComparisonTable(session, comparisonSession, dateBr, timeStepMin)}
     <div class="chart-grid">
       ${buildGainTypeChart(session.eventSummaryTotals)}
     </div>
+    ${buildReportChartGroup(
+      "Segurança",
+      "Suspeitas, comportamento atípico e classificações manuais de usuários.",
+      "moderation",
+      [buildSafetyTables({
+        modelId,
+        userClassifications,
+        enableUserClassificationEdit,
+      })],
+    )}
   `;
 }
 
@@ -1303,6 +1601,7 @@ export function buildPeriodAdditionalMetricsHtml(
   leadingChart = "",
   enableModerationRemoval = false,
   enableMutedRemoval = false,
+  enableUserClassificationEdit = false,
 ) {
   const groupedTimeLabel = summary.isWeekly ? "por semana" : summary.isMonthly ? "por mês" : "por dia";
   const menuChart = showMenuRanking
@@ -1330,6 +1629,13 @@ export function buildPeriodAdditionalMetricsHtml(
       variant: "amber",
     })}
     ${buildInteractiveBarsSvg({
+      title: `Comportamento at\u00edpico ${groupedTimeLabel}`,
+      subtitle: "Usu\u00e1rios fora das contas cinzas registrados em cada intervalo",
+      bars: summary.behavioralBars || [],
+      showCumulative: false,
+      variant: "rose",
+    })}
+    ${buildInteractiveBarsSvg({
       title: `Silenciados ${groupedTimeLabel}`,
       subtitle: "Usu\u00e1rios distintos registrados em cada intervalo",
       bars: summary.mutedBars || [],
@@ -1337,29 +1643,12 @@ export function buildPeriodAdditionalMetricsHtml(
       variant: "rose",
     })}
   `;
-  const donors = Array.isArray(summary.donorRows) ? summary.donorRows : [];
-  const donorRows = donors.length
-    ? `
-      <section class="report-card">
-        <h2>Principais doadores no per\u00edodo</h2>
-        <div class="report-table-wrap">
-          <table>
-            <thead><tr><th>Usu\u00e1rio</th><th style="text-align:right;">Gorjetas</th><th style="text-align:right;">Dias</th><th style="text-align:right;">Tokens</th></tr></thead>
-            <tbody>${donors.slice(0, 20).map((donor) => `
-              <tr>
-                <td>${clean(donor.name)}</td>
-                <td style="text-align:right;">${donor.tips || "—"}</td>
-                <td style="text-align:right;">${donor.days}</td>
-                <td style="text-align:right;">${Math.round(donor.tokens)} tk</td>
-              </tr>
-            `).join("")}</tbody>
-          </table>
-        </div>
-      </section>
-    `
-    : "";
   const safetyTables = buildSafetyTables({
     ...summary,
+    behavioralRows: summary.behavioralRows || [],
+    userClassifications: summary.userClassifications,
+    modelId: summary.modelId,
+    enableUserClassificationEdit,
     enableSuspectRemoval,
     enableMutedRemoval,
     enableModerationRemoval,
@@ -1378,13 +1667,11 @@ export function buildPeriodAdditionalMetricsHtml(
       [rouletteChart, menuChart],
     )}
     ${buildReportChartGroup(
-      "Segurança e moderação",
-      "Registros de suspeitas e usuários silenciados.",
+      "Segurança",
+      "Suspeitas, comportamento atípico, classificações manuais e moderação.",
       "moderation",
-      [safetyCharts],
+      [safetyCharts, safetyTables],
     )}
-    ${donorRows}
-    ${safetyTables}
   `;
 }
 
@@ -1400,6 +1687,7 @@ export function buildDailyReportHtml({
   audiencePoints = [],
   sessionComparison = null,
   enableSuspectRemoval = false,
+  enableUserClassificationEdit = false,
 }) {
   const audienceStatsAvailable = hasAudienceStats(daily?.audienceStats);
   const audienceConversionAvailable = hasAudienceConversionStats(daily?.audienceStats);
@@ -1456,6 +1744,28 @@ export function buildDailyReportHtml({
       </tr>
     `;
   }).join("") || `<tr><td colspan="8" class="empty-cell">Nenhuma live registrada.</td></tr>`;
+  const liveSessionsTable = `
+    <section class="report-card">
+      <h2>Lives registradas</h2>
+      <div class="report-table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Início</th><th>Fim</th><th>Duração</th><th>Tokens</th><th>Ritmo</th><th>Pico</th><th>Média viewers</th></tr></thead>
+          <tbody>${sessionRows}</tbody>
+        </table>
+      </div>
+    </section>
+  `;
+  const topDonorsTable = `
+    <section class="report-card report-card--top-donors">
+      <h2>Top doadores</h2>
+      <div class="report-table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Usuário</th><th>Gorjetas</th><th>Tokens</th></tr></thead>
+          <tbody>${topUsersRows}</tbody>
+        </table>
+      </div>
+    </section>
+  `;
   const bestTimeBar = timeBars
     .filter((bar) => Number(bar.value) > 0)
     .reduce((best, bar) => !best || bar.value > best.value ? bar : best, null);
@@ -1790,6 +2100,13 @@ export function buildDailyReportHtml({
       report.showStats,
       "Shows realizados no dia",
       "Quantidade, ganhos estimados e participantes dos shows registrados no dia.",
+      {
+        participantAssociationContext: {
+          modelId: report.modelId,
+          dateKey: report.dateKey,
+          scope: "day",
+        },
+      },
     )}
     ${buildManualEarningsForm({
       dayShowStats: report.showStats,
@@ -1822,6 +2139,7 @@ export function buildDailyReportHtml({
         }),
         sessionDurationBars,
         sessionBars,
+        liveSessionsTable,
       ],
     )}
 
@@ -1829,27 +2147,10 @@ export function buildDailyReportHtml({
       menu: true,
       roulette: true,
       tips: true,
-    }, buildReportLeaguesChart(report.lPeak, report.lAvg, report.dateBr))}
-
-    <section class="report-card">
-      <h2>Lives registradas</h2>
-      <div class="report-table-wrap">
-        <table>
-          <thead><tr><th>#</th><th>Início</th><th>Fim</th><th>Duração</th><th>Tokens</th><th>Ritmo</th><th>Pico</th><th>Média viewers</th></tr></thead>
-          <tbody>${sessionRows}</tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="report-card">
-      <h2>Top doadores</h2>
-      <div class="report-table-wrap">
-        <table>
-          <thead><tr><th>#</th><th>Usuário</th><th>Gorjetas</th><th>Tokens</th></tr></thead>
-          <tbody>${topUsersRows}</tbody>
-        </table>
-      </div>
-    </section>
+    }, buildReportLeaguesChart(report.lPeak, report.lAvg, report.dateBr), {
+      enableUserClassificationEdit,
+      topDonorsTable,
+    })}
   `;
 }
 
@@ -1884,11 +2185,16 @@ function buildHeatmapHtml(heatmap = []) {
 
 function buildActivityTimelineHtml(timeline = []) {
   if (!Array.isArray(timeline) || timeline.length === 0) return "";
-  const maxEvents = Math.max(1, ...timeline.map((bucket) => Number(bucket.events) || 0));
-  const maxModeration = Math.max(1, ...timeline.map((bucket) => Number(bucket.moderation) || 0));
+  const maxCount = Math.max(
+    1,
+    ...timeline.flatMap((bucket) => [
+      Number(bucket.events) || 0,
+      Number(bucket.moderation) || 0,
+    ]),
+  );
   const bars = timeline.map((bucket, hour) => {
-    const eventHeight = Math.round(((Number(bucket.events) || 0) / maxEvents) * 100);
-    const moderationHeight = Math.round(((Number(bucket.moderation) || 0) / maxModeration) * 100);
+    const eventHeight = Math.round(((Number(bucket.events) || 0) / maxCount) * 100);
+    const moderationHeight = Math.round(((Number(bucket.moderation) || 0) / maxCount) * 100);
     const label = `${String(hour).padStart(2, "0")}h: ${bucket.events || 0} evento(s), ${bucket.moderation || 0} moderação(ões)`;
     return `
       <div class="activity-timeline-hour" title="${clean(label)}" aria-label="${clean(label)}">
@@ -2051,6 +2357,7 @@ export function buildPeriodReportHtml(
     enableSuspectRemoval = false,
     enableMutedRemoval = false,
     enableModerationRemoval = false,
+    enableUserClassificationEdit = false,
     comparisonSummary = null,
   } = {},
 ) {
@@ -2089,6 +2396,27 @@ export function buildPeriodReportHtml(
         showCumulative: false,
         variant: "rose",
       })}
+    `
+    : "";
+  const donors = Array.isArray(summary.donorRows) ? summary.donorRows : [];
+  const donorTable = donors.length
+    ? `
+      <section class="report-card report-card--top-donors">
+        <h2>Principais doadores no per\u00edodo</h2>
+        <div class="report-table-wrap">
+          <table>
+            <thead><tr><th>Usu\u00e1rio</th><th style="text-align:right;">Gorjetas</th><th style="text-align:right;">Dias</th><th style="text-align:right;">Tokens</th></tr></thead>
+            <tbody>${donors.slice(0, 20).map((donor) => `
+              <tr>
+                <td>${clean(donor.name)}</td>
+                <td style="text-align:right;">${donor.tips || "—"}</td>
+                <td style="text-align:right;">${donor.days}</td>
+                <td style="text-align:right;">${Math.round(donor.tokens)} tk</td>
+              </tr>
+            `).join("")}</tbody>
+          </table>
+        </div>
+      </section>
     `
     : "";
   const weekdayStatsByName = new Map(
@@ -2132,10 +2460,11 @@ export function buildPeriodReportHtml(
   const dailyAudienceBars = Array.isArray(summary.dailyAudienceBars)
     ? summary.dailyAudienceBars
     : [];
-  const dailyAudienceComparisonChart = dailyAudienceBars.length > 0
+  const dailyAudienceComparisonChart = dailyAudienceBars.length > 1
     ? buildCombinedAudienceEarningsChart({
-      title: "Pico e média de espectadores por dia",
-      subtitle: "Linha: média • barras: pico diário",
+      title: "Público médio e ganhos por dia",
+      subtitle: "Linha: público médio • barras: ganhos diários",
+      cardClassName: "scm-cyber-card--full-row",
       audiencePoints: dailyAudienceBars.map((bar) => ({
         label: bar.label,
         value: bar.avgViewers,
@@ -2143,8 +2472,8 @@ export function buildPeriodReportHtml(
       })),
       earningsBars: dailyAudienceBars.map((bar) => ({
         label: bar.label,
-        value: bar.peakViewers,
-        tooltip: `${bar.label}: pico de ${bar.peakViewers} espectadores`,
+        value: bar.tokens,
+        tooltip: `${bar.label}: ${bar.tokens} tk em ganhos`,
       })),
     })
     : "";
@@ -2685,9 +3014,9 @@ export function buildPeriodReportHtml(
     )}
     ${buildReportChartGroup(
       "Doadores e recorrência",
-      "Contagem de novos e recorrentes doadores ao longo do período.",
+      "Evolução de doadores e principais contribuições do período.",
       "events",
-      [tipperCharts],
+      [tipperCharts, donorTable],
     )}
     ${buildReportChartGroup(
       "Comparação entre períodos",
@@ -2704,6 +3033,7 @@ export function buildPeriodReportHtml(
       buildReportLeaguesChart(summary.periodLeaguePeak, summary.periodLeagueAvg, "Pico / média no período"),
       enableModerationRemoval,
       enableMutedRemoval,
+      enableUserClassificationEdit,
     )}
     ${buildReportChartGroup(
       "Padrões de atividade",

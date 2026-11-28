@@ -52,6 +52,12 @@ test("translates shared interface labels to Spanish and English", () => {
   assert.equal(localizeText("Ingressos vendidos:", "en"), "Tickets sold:");
   assert.equal(localizeText("Preço por ingresso:", "en"), "Price per ticket:");
   assert.equal(localizeText("Ver participantes", "en"), "View participants");
+  assert.equal(localizeText("Associar usuário", "en"), "Associate user");
+  assert.equal(localizeText("Salvar", "es"), "Guardar");
+  assert.equal(localizeText("Classificação", "es"), "Clasificación");
+  assert.equal(localizeText("Whitelist", "es"), "Lista blanca");
+  assert.equal(localizeText("Blacklist", "en"), "Blacklist");
+  assert.equal(localizeText("Salvando classificação…", "en"), "Saving classification…");
   assert.equal(localizeText("Entradas no show:", "en"), "Times entered:");
   assert.equal(
     localizeText("Nenhum participante registrado", "es"),

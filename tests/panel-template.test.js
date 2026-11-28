@@ -20,6 +20,8 @@ test("builds the panel shell with supplied dates and saved prices", () => {
   assert.match(html, /id="scm-price-private" value="4"/);
   assert.match(html, /id="scm-price-vip" value="8"/);
   assert.match(html, /id="scm-report-workspace"/);
+  assert.match(html, /id="scm-modlog-current-date"/);
+  assert.match(html, /id="scm-muted-current-date"/);
   assert.doesNotMatch(html, /scm-panel-welcome/);
   assert.equal((html.match(/class="scm-tab-btn" data-tab="[^"]+"><svg/g) || []).length, 6);
   assert.equal((html.match(/class="scm-metric-icon scm-metric-icon--/g) || []).length, 17);
@@ -49,6 +51,9 @@ test("builds the panel shell with supplied dates and saved prices", () => {
   assert.match(html, /id="scm-users-audience-step-bar"/);
   assert.match(html, /class="scm-users-audience-step" data-step="auto"/);
   assert.match(html, /class="scm-users-audience-step" data-step="60"[^>]*>1h/);
+  assert.match(html, /Classificação<\/th>/);
+  assert.match(html, /não comprovam gravação de tela/);
+  assert.match(html, /id="scm-user-classification-status"/);
   assert.ok(html.indexOf('id="scm-league-legend"') < html.indexOf('id="scm-users-audience-chart"'));
   assert.ok(html.indexOf('id="scm-users-audience-chart"') < html.indexOf("Lista de Usuários"));
   assert.equal((html.match(/data-resize-corner=/g) || []).length, 4);

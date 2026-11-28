@@ -369,6 +369,11 @@ export function mergeDailyReportBuckets(dailies = []) {
     "suspectBots",
     (suspect) => String(suspect.username || "").toLocaleLowerCase(),
   );
+  merged.behavioralAlerts = mergeDailyRecordArrays(
+    sources,
+    "behavioralAlerts",
+    (alert) => String(alert.username || "").toLocaleLowerCase(),
+  );
   const deletedMutedUserIds = new Set(
     sources.flatMap((source) => Array.isArray(source.mutedUserDeletedIds)
       ? source.mutedUserDeletedIds
@@ -555,6 +560,29 @@ export function buildDonorRows(kingChatTotals = {}) {
     .sort((a, b) => b.tokens - a.tokens);
 }
 
+function addAssociatedShowEarningsToDonors(donors, showStats) {
+  const rows = Array.isArray(donors) ? donors.map((donor) => ({ ...donor })) : [];
+  const donorsByName = new Map();
+  rows.forEach((donor) => {
+    const key = String(donor.name || "").trim().toLocaleLowerCase();
+    if (key && !donorsByName.has(key)) donorsByName.set(key, donor);
+  });
+
+  const shows = [
+    ...(Array.isArray(showStats?.private?.privateShows) ? showStats.private.privateShows : []),
+    ...(Array.isArray(showStats?.exclusive?.exclusiveShows) ? showStats.exclusive.exclusiveShows : []),
+  ];
+  shows.forEach((show) => {
+    const username = String(show?.associatedUser || "").trim().toLocaleLowerCase();
+    const donor = donorsByName.get(username);
+    const earnings = Math.max(0, Math.round(Number(show?.earnings) || 0));
+    if (!donor || earnings <= 0) return;
+    donor.tokens = Math.max(0, Number(donor.tokens) || 0) + earnings;
+  });
+
+  return rows.sort((a, b) => b.tokens - a.tokens);
+}
+
 export function hasAudienceStats(stats) {
   return Boolean(
     stats &&
@@ -665,7 +693,7 @@ function addManualEarningSummary(eventSummaryTotals = {}, events = []) {
 
 function copyShowWithParticipants(show, dateKey) {
   const copy = { ...show, dateKey };
-  ["id", "participants", "participantEntries"].forEach((key) => {
+  ["id", "associatedUser", "participants", "participantEntries"].forEach((key) => {
     if (!(key in show)) return;
     Object.defineProperty(copy, key, {
       value: key === "participants" || key === "participantEntries"
@@ -719,11 +747,14 @@ export function buildDailyShowStats(daily = {}) {
     show.participantEntries.push({ name, count: 1 });
   };
   const attachManualShowFields = (show, showId) => {
+    const associatedUser = String(show.associatedUser || "").trim();
     Object.defineProperties(show, {
       id: { value: showId, enumerable: false },
+      associatedUser: { value: associatedUser, enumerable: false },
       participants: { value: [], enumerable: false },
       participantEntries: { value: [], enumerable: false },
     });
+    if (associatedUser) addParticipant(show, associatedUser);
     return show;
   };
   const attachRecentParticipants = (showType, show, startedAt) => {
@@ -894,12 +925,18 @@ export function buildDailyShowStats(daily = {}) {
         endedAt: null,
         earnings: Math.max(0, Number(event.manualAmount) || 0),
         manual: true,
+        associatedUser: event.showAssociatedUser || event.user,
       }, id || eventKey);
       stats[showType].count += 1;
       stats[showType].earnings += manualShow.earnings;
       if (showType === "private") stats.private.privateShows.push(manualShow);
       else stats.exclusive.exclusiveShows.push(manualShow);
-      if (event.user) addParticipant(manualShow, event.user);
+      if (
+        event.user &&
+        String(event.user).toLocaleLowerCase() !== manualShow.associatedUser.toLocaleLowerCase()
+      ) {
+        addParticipant(manualShow, event.user);
+      }
       return;
     }
 
@@ -935,6 +972,7 @@ export function buildDailyShowStats(daily = {}) {
           startedAt: timestamp,
           endedAt: null,
           earnings: 0,
+          associatedUser: event.showAssociatedUser,
         }, id || eventKey);
         stats.private.privateShows.push(activeShows.private);
       } else {
@@ -942,10 +980,16 @@ export function buildDailyShowStats(daily = {}) {
           startedAt: timestamp,
           endedAt: null,
           earnings: 0,
+          associatedUser: event.showAssociatedUser,
         }, id || eventKey);
         stats.exclusive.exclusiveShows.push(activeShows.exclusive);
       }
-      if (event.manualEntry === true && event.user) {
+      if (
+        event.manualEntry === true &&
+        event.user &&
+        String(event.user).toLocaleLowerCase() !==
+          String(activeShows[showType]?.associatedUser || "").toLocaleLowerCase()
+      ) {
         addParticipant(activeShows[showType], event.user);
       }
     }
@@ -1402,6 +1446,7 @@ export function buildPeriodReportSummary({
   const newTipperBars = [];
   const returningTipperBars = [];
   const suspectBars = [];
+  const behavioralBars = [];
   const mutedBars = [];
   const largestTipBars = [];
   const leagueEngagementTotals = new Map();
@@ -1452,6 +1497,7 @@ export function buildPeriodReportSummary({
   const rouletteOutcomeTotals = {};
   const donorTotals = {};
   const suspectTotals = new Map();
+  const behavioralTotals = new Map();
   const mutedTotals = new Map();
   const mutedLogRows = [];
   let moderationLogCount = 0;
@@ -1670,6 +1716,42 @@ export function buildPeriodReportSummary({
       suspectTotals.set(normalized, total);
     });
 
+    const dailyBehavioralAlerts = Array.isArray(daily.behavioralAlerts)
+      ? daily.behavioralAlerts
+      : Object.values(daily.behavioralAlerts || {});
+    const behavioralNames = new Set();
+    dailyBehavioralAlerts.forEach((alert) => {
+      const username = String(alert?.username || "").trim();
+      const normalized = username.toLocaleLowerCase();
+      if (!normalized) return;
+      behavioralNames.add(normalized);
+      const total = behavioralTotals.get(normalized) || {
+        username,
+        days: 0,
+        suspicionScore: 0,
+        suspicionLevel: "",
+        league: "",
+        timeInRoomMinutes: 0,
+        consecutiveDays: 0,
+      };
+      total.days += 1;
+      if ((Number(alert.suspicionScore) || 0) >= total.suspicionScore) {
+        total.username = username;
+        total.suspicionScore = Number(alert.suspicionScore) || 0;
+        total.suspicionLevel = String(alert.suspicionLevel || total.suspicionLevel);
+        total.league = String(alert.league || total.league);
+        total.timeInRoomMinutes = Math.max(
+          total.timeInRoomMinutes,
+          Number(alert.timeInRoomMinutes) || 0,
+        );
+        total.consecutiveDays = Math.max(
+          total.consecutiveDays,
+          Number(alert.consecutiveDays) || 0,
+        );
+      }
+      behavioralTotals.set(normalized, total);
+    });
+
     const dailyMutedUsers = Array.isArray(daily.mutedUsers)
       ? daily.mutedUsers
       : Object.values(daily.mutedUsers || {});
@@ -1817,6 +1899,12 @@ export function buildPeriodReportSummary({
       label: shortDate,
       value: suspectNames.size,
       tooltip: `${shortDate}: ${suspectNames.size} suspeita(s) registrada(s)`,
+    });
+    behavioralBars.push({
+      dateKey,
+      label: shortDate,
+      value: behavioralNames.size,
+      tooltip: `${shortDate}: ${behavioralNames.size} usuário(s) com comportamento atípico`,
     });
     mutedBars.push({
       dateKey,
@@ -1973,7 +2061,8 @@ export function buildPeriodReportSummary({
         label: shortDate,
         avgViewers,
         peakViewers,
-        tooltip: `${shortDate}: média ${avgViewers} • pico ${peakViewers} espectadores`,
+        tokens,
+        tooltip: `${shortDate}: média ${avgViewers} • pico ${peakViewers} espectadores • ganhos ${tokens} tk`,
       });
     }
 
@@ -2252,10 +2341,16 @@ export function buildPeriodReportSummary({
     menuOptionRows: buildNamedTotalRows(menuOptionTotals),
     rouletteOutcomeTotals,
     rouletteOutcomeRows: buildNamedTotalRows(rouletteOutcomeTotals),
-    donorRows: Object.values(donorTotals).sort((a, b) => b.tokens - a.tokens),
+    donorRows: addAssociatedShowEarningsToDonors(
+      Object.values(donorTotals),
+      showStats,
+    ),
     totalTips: periodTotalTips,
     totalMessages: periodTotalMessages,
     suspectRows: Array.from(suspectTotals.values()).sort(
+      (a, b) => b.days - a.days || b.suspicionScore - a.suspicionScore,
+    ),
+    behavioralRows: Array.from(behavioralTotals.values()).sort(
       (a, b) => b.days - a.days || b.suspicionScore - a.suspicionScore,
     ),
     mutedRows: Array.from(mutedTotals.values()).sort(
@@ -2280,6 +2375,7 @@ export function buildPeriodReportSummary({
       "doadores-dia",
     ),
     suspectBars: groupPeriodMetricBars(suspectBars, granularity, "suspeitas"),
+    behavioralBars: groupPeriodMetricBars(behavioralBars, granularity, "usuários"),
     mutedBars: groupPeriodMetricBars(mutedBars, granularity, "silenciados"),
     audienceDays,
     audienceConversion: {
@@ -2429,6 +2525,9 @@ export function buildReportData(room, daily) {
   const suspectBots = Array.isArray(daily?.suspectBots)
     ? daily.suspectBots
     : Object.values(daily?.suspectBots || {});
+  const behavioralAlerts = Array.isArray(daily?.behavioralAlerts)
+    ? daily.behavioralAlerts
+    : Object.values(daily?.behavioralAlerts || {});
 
   const minuteRows = normalizeMinuteBuckets(daily?.minuteBuckets);
   const capturedEvents = getDailyCapturedEvents(daily);
@@ -2487,11 +2586,15 @@ export function buildReportData(room, daily) {
     showCounts,
     showStats,
     suspectBots,
+    behavioralAlerts,
     menuOptionTotals: daily?.menuOptionTotals || {},
     menuOptionRows: buildNamedTotalRows(daily?.menuOptionTotals),
     rouletteOutcomeTotals: daily?.rouletteOutcomeTotals || {},
     rouletteOutcomeRows: buildNamedTotalRows(daily?.rouletteOutcomeTotals),
-    donorRows: buildDonorRows(daily?.kingChatTotals),
+    donorRows: addAssociatedShowEarningsToDonors(
+      buildDonorRows(daily?.kingChatTotals),
+      showStats,
+    ),
     totalTips: dailyTotalTips,
     totalMessages: dailyTotalMessages,
     largestTip,

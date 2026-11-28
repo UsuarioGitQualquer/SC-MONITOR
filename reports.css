@@ -1122,6 +1122,28 @@ button.danger {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.report-chart-group--moderation .chart-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.report-chart-group--moderation .chart-grid > .report-card {
+  grid-column: 1 / -1;
+}
+
+.report-chart-group--events .report-card--top-donors {
+  grid-column: 1 / -1;
+  border-left-color: #22d3ee;
+  background: linear-gradient(145deg, rgba(34, 211, 238, 0.12), #171a31 76%);
+}
+
+.report-chart-group--audience .chart-grid > .scm-cyber-card--full-row {
+  grid-column: 1 / -1;
+}
+
+.report-chart-group--events .report-card--top-donors h2 {
+  color: #22d3ee;
+}
+
 .chart-grid > .scm-cyber-card {
   min-width: 0;
   margin-bottom: 0 !important;
@@ -1285,6 +1307,16 @@ button.danger {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 10px;
+}
+
+.daily-ticket-show-breakdown > .daily-ticket-show-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.daily-ticket-show-breakdown > .daily-ticket-show-grid > .daily-ticket-show {
+  min-width: min(100%, 260px);
+  flex: 1 1 calc((100% - 20px) / 3);
 }
 
 .daily-ticket-show {
@@ -1457,6 +1489,50 @@ button.danger {
   color: #9da8d0;
 }
 
+.daily-show-association-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.daily-show-association-form label {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  color: #9da8d0;
+  font-size: 10px;
+}
+
+.daily-show-association-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(113, 232, 255, 0.24);
+  border-radius: 6px;
+  background: rgba(15, 18, 38, 0.8);
+  color: #e2e8f0;
+  font: inherit;
+}
+
+.daily-show-association-form button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: #23264d;
+  color: #71e8ff;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.daily-show-association-form [data-show-participant-status] {
+  color: #9da8d0;
+  font-size: 10px;
+}
+
 .report-card--tip {
   border-left-color: #c084fc;
   background: linear-gradient(145deg, rgba(192, 132, 252, 0.12), #171a31 76%);
@@ -1613,6 +1689,36 @@ button.danger {
   color: #72e8ff;
   font-size: 15px;
   letter-spacing: -0.01em;
+}
+
+.muted-user-messages summary {
+  color: #71e8ff;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.muted-message-in-moderation {
+  color: var(--muted-text);
+  font-size: 10px;
+}
+
+.muted-user-message {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-left: 2px solid rgba(113, 232, 255, 0.45);
+  border-radius: 5px;
+  background: rgba(113, 232, 255, 0.06);
+}
+
+.muted-user-message small,
+.muted-user-message span {
+  display: block;
+}
+
+.muted-user-message small {
+  margin-bottom: 3px;
+  color: #9da8d0;
+  font-size: 10px;
 }
 
 .comparison-delta {
@@ -1833,6 +1939,10 @@ tbody tr:hover {
   }
 
   .chart-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-chart-group--moderation .chart-grid {
     grid-template-columns: 1fr;
   }
 }

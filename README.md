@@ -1,4 +1,4 @@
-SC MONITOR - VERSÃO 5.0.3
+SC MONITOR - VERSÃO 5.1.0
 ========================================================================
 
        Painel Local de Audiência, Chat, Gorjetas, Metas e Moderação
@@ -8,12 +8,35 @@ SC MONITOR - VERSÃO 5.0.3
 
 O SC Monitor é uma extensão para navegadores Chromium que monitora, em tempo
 real, a atividade das salas do Stripchat. Os dados são processados e guardados
-localmente no navegador. A versão 5.0.3 melhora a detecção do status offline e da
-atividade no chat, para encerrar lives offline após dois minutos sem novas
-mensagens reais, sem que avisos automáticos ou alterações em mensagens antigas
-reiniciem a espera. Ela mantém as melhorias da versão 5.0: estabilidade dos dados
-em transmissões de longa duração e análise com mapas de calor, eficiência de
-audiência, engajamento por liga e linha do tempo de metas e shows.
+localmente no navegador. A versão 5.1.0 amplia os relatórios e recursos de
+segurança com alertas heurísticos de comportamento atípico, listas manuais de
+usuários e registros de moderação organizados por usuário. Também aprimora a
+visualização conjunta de ganhos e audiência. Mantém a detecção offline da
+versão 5.0.3 e as melhorias analíticas da versão 5.0.
+
+
+------------------------------------------------------------------------
+📌 NOVIDADES DA VERSÃO 5.1.0
+------------------------------------------------------------------------
+
+RELATÓRIOS E SEGURANÇA CENTRADOS NO USUÁRIO
+
+   - Relatórios por período com dois ou mais dias mostram, em largura total,
+     ganhos de tokens e média de espectadores por dia. A linha do tempo de
+     eventos e moderação usa uma escala comum para comparar as barras.
+
+   - Usuários silenciados e registros de moderação são apresentados em um só
+     cartão, agrupados por usuário. Os detalhes podem ser expandidos por pessoa,
+     e a origem indica quando o silenciamento foi confirmado automaticamente.
+
+   - A classificação manual permite organizar usuários em Whitelist ou
+     Blacklist, tanto na lista de usuários quanto nos relatórios. Essas marcações
+     são para organização e revisão; não comprovam comportamento malicioso.
+
+   - Alertas heurísticos destacam comportamento atípico, como presença
+     prolongada sem mensagens ou tokens combinada com nomes genéricos ou
+     entradas e saídas sincronizadas. São sinais para revisão, não prova de bot
+     ou gravação.
 
 
 ------------------------------------------------------------------------
@@ -87,10 +110,17 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
 4. DETECÇÃO DE ESPECTADORES SUSPEITOS / BOTS
 
    - Análise comportamental cruzando tempo de permanência sem interação,
-
      liga/nível (foco em contas Cinza nível <= 9), padrões numéricos ou
-
      genéricos de nick e saídas/retornos sincronizados em shows restritos.
+
+   - Alertas de comportamento atípico também avaliam usuários fora das contas
+     cinzas após presença prolongada sem mensagens ou tokens, considerando
+     padrões de nome e entradas/saídas sincronizadas. São heurísticas para
+     revisão, não confirmação de bot.
+
+   - Whitelist e blacklist são classificações manuais por usuário, salvas para
+     organização e revisão. Elas não comprovam gravação nem comportamento
+     malicioso.
 
 
 5. PAINÉIS ANALÍTICOS (LIVE ATIVA & CONSOLIDADO DIÁRIO)
@@ -149,11 +179,11 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
 
      com registro do autor, moderador e última mensagem capturada.
 
-   - A aba Moderação mostra as mensagens moderadas do dia atual. O Relatório
-     mantém o histórico dos outros dias, incluindo as mensagens dos usuários
-     silenciados. No relatório por período, é possível remover os detalhes de
-     um usuário silenciado somente no período selecionado, sem alterar os
-     totais agregados.
+   - A aba Moderação mostra as mensagens moderadas do dia atual. Nos relatórios,
+     usuários silenciados e registros de moderação ficam agrupados por usuário,
+     com detalhes expansíveis e indicação de silenciamento automático quando
+     confirmado. No relatório por período, é possível remover detalhes do
+     período selecionado sem alterar os totais agregados.
 
 
 8. CONTROLE DE TEMPO & INTERFACE FLUTUANTE
@@ -325,8 +355,9 @@ ABAS
    - 👥 Usuários: apresenta os números de audiência, novos e recorrentes,
      ligas, o gráfico de usuários listados e a lista de usuários com tokens,
      gorjetas e mensagens. Os filtros permitem ver todos, novos ou recorrentes.
-     Também exibe espectadores suspeitos segundo critérios heurísticos; isso
-     não confirma que uma conta seja bot.
+     Também permite marcar usuários manualmente como Whitelist ou Blacklist e
+     exibe alertas heurísticos de comportamento atípico; esses sinais não
+     confirmam que uma conta seja bot.
 
    - 💰 Eventos: reúne eventos capturados, como gorjetas, compras de conteúdo,
      menu, metas e shows. Os filtros separam todos, gorjetas, menu e metas/shows.
@@ -395,8 +426,8 @@ CONTROLES DO PAINEL
 
 ```text
 site_monitor/
-├── manifest.json            # Configuração do Manifest V3 da extensão (v5.0)
-├── README.txt               # Documentação oficial do projeto
+├── manifest.json            # Configuração do Manifest V3 da extensão (v5.1.0)
+├── README.md                # Documentação principal do projeto
 ├── README.en.md             # Documentação em inglês
 ├── README.es.md             # Documentação em espanhol
 ├── reports.html             # Página dedicada aos relatórios
@@ -414,8 +445,12 @@ site_monitor/
 │   │   ├── configuration.js  # Padrões de inicialização e limpeza de opções temporárias
 │   │   ├── backup.js         # Validação e formato dos backups JSON
 │   │   ├── room-king.js      # Reconciliação do rei atual com valores de site e chat
+│   │   ├── chat-activity.js  # Detecção de mensagens reais novas no chat
+│   │   ├── offline-monitor.js # Detecção do estado offline e parada automática
 │   │   ├── storage.js        # Interface de armazenamento via service worker
-│   │   └── ui-refresh.js     # Atualizações de UI desacopladas dos módulos de domínio
+│   │   ├── ui-refresh.js     # Atualizações de UI desacopladas dos módulos de domínio
+│   │   ├── user-behavior.js  # Heurísticas de comportamento atípico
+│   │   └── user-classifications.js # Classificações manuais por usuário
 │   ├── modules/
 │   │   ├── auto-collector.js # Alternância de abas e ciclo da coleta automática
 │   │   ├── events.js         # Leitura de mensagens, gorjetas, plugins e shows
@@ -423,6 +458,9 @@ site_monitor/
 │   │   └── parsers.js        # Extratores de DOM (metas, rei da sala, usuários, ligas)
 │   ├── ui/
 │   │   ├── panel.js          # Navegação, estado e orquestração do painel
+│   │   ├── manual-entry-draft.js # Rascunhos de ganhos manuais
+│   │   ├── manual-entry-storage.js # Persistência de ganhos manuais
+│   │   ├── donor-utils.js    # Utilitários de dados de doadores
 │   │   ├── panel-events-controller.js # Resumo, filtros e eventos da aba Eventos
 │   │   ├── panel-report-controller.js # Estado e integração da aba Relatório
 │   │   ├── panel-report-workspace.js  # Carregamento e renderização do relatório no painel
@@ -435,6 +473,7 @@ site_monitor/
 │   │   ├── reports-view.js    # Renderização dos relatórios detalhados
 │   │   ├── report-charts.js   # Gráficos e controles de granularidade do relatório
 │   │   ├── report-data.js     # Agregação temporal e métricas usadas nos relatórios
+│   │   ├── report-view-state.js # Estado dos filtros e seleções de relatórios
 │   │   ├── history/
 │   │   │   └── history-table.js # Renderização da tabela de histórico
 │   │   ├── users/
@@ -450,7 +489,8 @@ site_monitor/
 │   │   └── export/
 │   │       └── csv-export.js  # Geração e download dos relatórios em CSV
 │   └── utils/
-│       └── helpers.js         # Funções utilitárias (sanitização de texto e formatadores)
+│       ├── helpers.js         # Funções utilitárias (sanitização de texto e formatadores)
+│       └── i18n.js            # Traduções da interface
 └── tests/                     # Testes de regressão com o runner nativo do Node.js
 ```
 
@@ -459,8 +499,9 @@ TESTES DE REGRESSÃO
    - Requer Node.js 18 ou superior. Execute `npm test` na raiz do projeto.
    - Os testes usam o runner nativo do Node.js e não adicionam dependências
      de terceiros.
-   - A suíte cobre armazenamento e backup, persistência, relatórios, captura de
-     eventos, histórico do rei e redimensionamento do painel.
+   - A suíte cobre armazenamento e backups, persistência, relatórios, captura de
+     eventos, comportamento e classificação de usuários, histórico do rei da
+     sala e redimensionamento do painel.
 
 
 

@@ -131,6 +131,10 @@ export function buildPanelHtml({ headerDate, footerDate, fanClubPrices = {}, sho
         <div style="font-size:10px; color:#8b92b8; font-style:italic; margin:6px 0 8px;">
           ℹ️ O símbolo ciano (●) indica que o usuário ainda está na lista; o símbolo cinza (○) indica que saiu da lista atual.
         </div>
+        <div style="font-size:10px; color:#8b92b8; font-style:italic; margin:6px 0 8px;">
+          ℹ️ <span data-scm-i18n>Whitelist/blacklist são marcações manuais para organização e revisão; não comprovam gravação de tela.</span>
+          <span id="scm-user-classification-status" data-scm-i18n role="status" aria-live="polite"></span>
+        </div>
         <div class="scroll">
           <table>
             <thead>
@@ -140,6 +144,7 @@ export function buildPanelHtml({ headerDate, footerDate, fanClubPrices = {}, sho
                 <th>Gorjetas</th>
                 <th>Msgs</th>
                 <th>Visto em</th>
+                <th data-scm-i18n>Classificação</th>
               </tr>
             </thead>
             <tbody id="scm-table"></tbody>
@@ -211,6 +216,7 @@ export function buildPanelHtml({ headerDate, footerDate, fanClubPrices = {}, sho
         <div class="scroll"><table><thead><tr><th>Usuário</th><th>Mensagem / Motivo</th></tr></thead><tbody id="scm-moderation-table"></tbody></table></div>
 
         <h4>Usuários Silenciados</h4>
+        <div style="font-size:11px; color:#8b92b8; margin: 0 0 8px;">Dia atual: <span id="scm-muted-current-date"></span></div>
         <div class="scroll"><table><thead><tr><th>Usuário / Moderador</th><th>Última Mensagem</th></tr></thead><tbody id="scm-muted-users-table"></tbody></table></div>
       </div>
 

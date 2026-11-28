@@ -1,6 +1,13 @@
 import { clean } from "../../utils/helpers.js";
+import { getUserClassification } from "../../core/user-classifications.js";
 
-export function buildUsersTableHtml(users, filterMode, today, now = Date.now()) {
+export function buildUsersTableHtml(
+  users,
+  filterMode,
+  today,
+  now = Date.now(),
+  classifications = {},
+) {
   const entries = Object.values(users || {});
   const filteredEntries = entries.filter((user) => {
     if (!user) return false;
@@ -16,7 +23,7 @@ export function buildUsersTableHtml(users, filterMode, today, now = Date.now()) 
         : filterMode === "returning"
           ? "Nenhum usuário recorrente detectado hoje."
           : 'Nenhum usuário detectado ainda. Clique em "Atualizar" para escanear.';
-    return `<tr><td colspan="5" style="text-align:center; color:#8b92b8; padding: 16px;">${emptyMessage}</td></tr>`;
+    return `<tr><td colspan="6" style="text-align:center; color:#8b92b8; padding: 16px;">${emptyMessage}</td></tr>`;
   }
 
   return filteredEntries
@@ -60,6 +67,7 @@ export function buildUsersTableHtml(users, filterMode, today, now = Date.now()) 
       );
       const totalTime = `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
       const visits = Number(user.visitCount) || 1;
+      const classification = getUserClassification(classifications, user.name);
 
       return `<tr>
         <td>${statusIndicator}${formattedUsername}</td>
@@ -71,6 +79,13 @@ export function buildUsersTableHtml(users, filterMode, today, now = Date.now()) 
           <div style="font-size: 9px; color: #8b92b8; margin-top: 1px;">
             Total: ${clean(totalTime)} (${visits}x)
           </div>
+        </td>
+        <td>
+          <select class="scm-user-classification" data-scm-i18n data-username="${clean(user.name)}" aria-label="Classificação manual do usuário" style="max-width: 120px; background: #0f1024; border: 1px solid #353970; color: #f8fafc; border-radius: 6px; padding: 4px; font-size: 10px;">
+            <option value="" ${classification === "" ? "selected" : ""}>Sem classificação</option>
+            <option value="whitelist" ${classification === "whitelist" ? "selected" : ""}>Whitelist</option>
+            <option value="blacklist" ${classification === "blacklist" ? "selected" : ""}>Blacklist</option>
+          </select>
         </td>
       </tr>`;
     })

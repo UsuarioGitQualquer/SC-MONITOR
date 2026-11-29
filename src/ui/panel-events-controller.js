@@ -71,6 +71,47 @@ function restoreNamedSummaryItems(summary, bucket, options) {
   }
 }
 
+const ROULETTE_TIP_DUPLICATE_WINDOW_MS = 60000;
+
+function getMatchedRouletteTipIndexes(events) {
+  const matchedIndexes = new Set();
+  const rouletteEvents = (Array.isArray(events) ? events : [])
+    .map((event, index) => ({ event, index }))
+    .filter(({ event }) =>
+      /roleta|roulette|wheel|spin/i.test(String(event?.type || "")) ||
+      /roleta|roulette|wheel|spin/i.test(String(event?.item || ""))
+    );
+
+  rouletteEvents.forEach(({ event: roulette, index: rouletteIndex }) => {
+    const rouletteTimestamp = Number(roulette?.timestamp) || 0;
+    const rouletteAmount = Number(roulette?.price ?? roulette?.tokens) || 0;
+    if (rouletteTimestamp <= 0 || rouletteAmount <= 0) return;
+
+    const matchingIndex = (Array.isArray(events) ? events : [])
+      .map((event, index) => ({ event, index }))
+      .filter(({ event, index }) => {
+        if (matchedIndexes.has(index) || index === rouletteIndex) return false;
+        if (!/gorjeta avulsa/i.test(String(event?.type || ""))) return false;
+        const timestamp = Number(event?.timestamp) || 0;
+        const amount = Number(event?.price ?? event?.tokens) || 0;
+        return (
+          timestamp > 0 &&
+          amount === rouletteAmount &&
+          String(event?.user || "").toLocaleLowerCase() ===
+            String(roulette?.user || "").toLocaleLowerCase() &&
+          Math.abs(timestamp - rouletteTimestamp) <= ROULETTE_TIP_DUPLICATE_WINDOW_MS
+        );
+      })
+      .sort((a, b) =>
+        Math.abs((Number(a.event?.timestamp) || 0) - rouletteTimestamp) -
+        Math.abs((Number(b.event?.timestamp) || 0) - rouletteTimestamp)
+      )[0]?.index;
+
+    if (matchingIndex !== undefined) matchedIndexes.add(matchingIndex);
+  });
+  return matchedIndexes;
+}
+
 function buildDailyEventSummaryMap(bucket, fallbackSummary = {}) {
   const summary = { ...(bucket?.eventSummaryTotals || fallbackSummary) };
   Object.entries(summary).forEach(([key, data]) => {
@@ -78,6 +119,30 @@ function buildDailyEventSummaryMap(bucket, fallbackSummary = {}) {
       /^ticket show$/i.test(key) || /^ticket show$/i.test(String(data?.type || ""));
     if (isTicketShowMarker && (Number(data?.tokens) || 0) <= 0) delete summary[key];
   });
+  const capturedEvents = Array.isArray(bucket?.capturedEvents)
+    ? bucket.capturedEvents
+    : [];
+  const matchedTipIndexes = getMatchedRouletteTipIndexes(capturedEvents);
+  if (matchedTipIndexes.size > 0) {
+    const avulsa = summary["Gorjeta Avulsa"];
+    if (avulsa) {
+      avulsa.count = Math.max(
+        0,
+        (Number(avulsa.count) || 0) - matchedTipIndexes.size,
+      );
+      capturedEvents.forEach((event, index) => {
+        if (!matchedTipIndexes.has(index)) return;
+        avulsa.tokens = Math.max(
+          0,
+          (Number(avulsa.tokens) || 0) -
+            (Number(event?.price ?? event?.tokens) || 0),
+        );
+      });
+      if (!avulsa.count && !(Number(avulsa.tokens) || 0)) {
+        delete summary["Gorjeta Avulsa"];
+      }
+    }
+  }
   restoreNamedSummaryItems(summary, bucket, {
     totalsKey: "menuOptionTotals",
     type: "Menu de Gorjetas",
@@ -113,7 +178,9 @@ const TRANSLATABLE_EVENT_LABELS = new Set([
 
 export function buildEventSummaryMap(events) {
   const summary = {};
-  (Array.isArray(events) ? events : []).forEach((event) => {
+  const matchedTipIndexes = getMatchedRouletteTipIndexes(events);
+  (Array.isArray(events) ? events : []).forEach((event, index) => {
+    if (matchedTipIndexes.has(index)) return;
     const amount = Number(event?.price ?? event?.tokens) || 0;
     if (amount <= 0) return;
     const key = getSummaryKeyForEvent(
@@ -161,7 +228,9 @@ export function getConsolidatedEventScopeData(state, scope, dateKey) {
 }
 
 export function filterEvents(events, filterMode) {
-  return (Array.isArray(events) ? events : []).filter((event) => {
+  const matchedTipIndexes = getMatchedRouletteTipIndexes(events);
+  return (Array.isArray(events) ? events : []).filter((event, index) => {
+    if (matchedTipIndexes.has(index)) return false;
     if (!event || event.showBoundary === "end") return false;
     const typeLower = String(event.type || "").toLowerCase();
     const itemLower = String(event.item || "").toLowerCase();

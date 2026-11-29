@@ -31,6 +31,7 @@ test("translates shared interface labels to Spanish and English", () => {
   assert.equal(localizeText("Gorjeta do chat privado", "en"), "Private chat tip");
   assert.equal(localizeText("Gorjeta no show privado", "es"), "Propina en show privado");
   assert.equal(localizeText("Gorjeta para o show exclusivo", "en"), "Exclusive show tip");
+  assert.equal(localizeText("Gorjeta no Show Exclusivo", "en"), "Exclusive show tip");
   assert.equal(localizeText("Data para apagar", "es"), "Fecha que se borrará");
   assert.equal(localizeText("Data para apagar", "en"), "Date to delete");
   assert.equal(localizeText("Selecione uma data", "en"), "Select a date");

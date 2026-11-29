@@ -1133,6 +1133,12 @@ button.danger {
   height: auto;
 }
 
+.report-chart-group--audience .chart-grid > .scm-cyber-card,
+.report-chart-group--events .chart-grid > .scm-cyber-card {
+  align-self: start;
+  height: auto;
+}
+
 .report-chart-group--moderation .chart-grid > .report-card {
   grid-column: 1 / -1;
 }

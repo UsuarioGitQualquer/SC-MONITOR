@@ -690,6 +690,55 @@ function normalizeCapturedTip(event) {
   };
 }
 
+const ROULETTE_TIP_DUPLICATE_WINDOW_MS = 60000;
+
+function isMatchingRouletteTransaction(rouletteTip, otherTip) {
+  return Boolean(
+    rouletteTip &&
+    otherTip &&
+    rouletteTip.type === "Roleta" &&
+    otherTip.type !== "Roleta" &&
+    rouletteTip.timestamp > 0 &&
+    otherTip.timestamp > 0 &&
+    rouletteTip.tokens === otherTip.tokens &&
+    rouletteTip.username.toLocaleLowerCase() === otherTip.username.toLocaleLowerCase() &&
+    Math.abs(otherTip.timestamp - rouletteTip.timestamp) <= ROULETTE_TIP_DUPLICATE_WINDOW_MS,
+  );
+}
+
+function buildTopTipCandidates(capturedEvents) {
+  const normalizedEvents = capturedEvents
+    .map((event, index) => ({ index, tip: normalizeCapturedTip(event) }))
+    .filter(({ tip }) => tip);
+  const pairedRouletteEvents = new Set();
+  const reclassifiedTips = new Map();
+
+  normalizedEvents.forEach(({ index, tip }) => {
+    if (tip.type !== "Roleta") return;
+    const matchingTip = normalizedEvents
+      .filter((candidate) =>
+        !reclassifiedTips.has(candidate.index) &&
+        candidate.index !== index &&
+        isMatchingRouletteTransaction(tip, candidate.tip),
+      )
+      .sort((a, b) =>
+        Math.abs(a.tip.timestamp - tip.timestamp) -
+        Math.abs(b.tip.timestamp - tip.timestamp),
+      )[0];
+    if (!matchingTip) return;
+    pairedRouletteEvents.add(index);
+    reclassifiedTips.set(matchingTip.index, {
+      ...matchingTip.tip,
+      item: tip.item || matchingTip.tip.item,
+      type: "Roleta",
+    });
+  });
+
+  return normalizedEvents
+    .filter(({ index }) => !pairedRouletteEvents.has(index))
+    .map(({ index, tip }) => reclassifiedTips.get(index) || tip);
+}
+
 function getDailyCapturedEvents(daily) {
   const capturedEvents = Array.isArray(daily?.capturedEvents)
     ? daily.capturedEvents
@@ -1155,6 +1204,32 @@ function getDailyLargestTip(daily) {
   );
 }
 
+function buildDailyTopTipRows(capturedEvents, largestTip) {
+  const candidates = buildTopTipCandidates(capturedEvents);
+  const largestTipExists = largestTip && candidates.some((tip) =>
+    tip.tokens === largestTip.tokens &&
+    tip.username.toLocaleLowerCase() === largestTip.username.toLocaleLowerCase() &&
+    tip.item === largestTip.item
+  );
+  if (largestTip && !largestTipExists) {
+    const matchingTipIndex = largestTip.type === "Roleta"
+      ? candidates.findIndex((tip) => isMatchingRouletteTransaction(largestTip, tip))
+      : -1;
+    if (matchingTipIndex >= 0) {
+      candidates[matchingTipIndex] = {
+        ...candidates[matchingTipIndex],
+        item: largestTip.item || candidates[matchingTipIndex].item,
+        type: "Roleta",
+      };
+    } else {
+      candidates.push(largestTip);
+    }
+  }
+  return candidates
+    .sort((a, b) => b.tokens - a.tokens || b.timestamp - a.timestamp)
+    .slice(0, 10);
+}
+
 function mergeNamedTotals(target, source) {
   Object.entries(source && typeof source === "object" ? source : {}).forEach(([key, value]) => {
     if (!value || typeof value !== "object") return;
@@ -1496,6 +1571,7 @@ export function buildPeriodReportSummary({
   const behavioralBars = [];
   const mutedBars = [];
   const largestTipBars = [];
+  const periodTopTipRows = [];
   const leagueEngagementTotals = new Map();
   const goalTimeline = [];
   const showTimeline = [];
@@ -1678,6 +1754,13 @@ export function buildPeriodReportSummary({
       });
     });
     const largestTip = getDailyLargestTip(daily);
+    buildDailyTopTipRows(getDailyCapturedEvents(daily), largestTip).forEach((tip) => {
+      periodTopTipRows.push({
+        ...tip,
+        dateKey,
+        dateBr: `${shortDate}/${dateKey.slice(0, 4)}`,
+      });
+    });
     if (largestTip && (!bestTip || largestTip.tokens > bestTip.tokens)) {
       bestTip = {
         ...largestTip,
@@ -2367,6 +2450,9 @@ export function buildPeriodReportSummary({
     periodAvgViewers,
     bestDay,
     bestTip,
+    topTipRows: periodTopTipRows
+      .sort((a, b) => b.tokens - a.tokens || b.timestamp - a.timestamp)
+      .slice(0, 10),
     largestTipBars: groupPeriodMaxMetricBars(largestTipBars, granularity),
     maxPeak,
     dayBars,
@@ -2583,17 +2669,7 @@ export function buildReportData(room, daily) {
     group: showStats.group.count,
   };
   const largestTip = getDailyLargestTip(daily);
-  const topTipCandidates = capturedEvents.map(normalizeCapturedTip).filter(Boolean);
-  if (largestTip && !topTipCandidates.some((tip) =>
-    tip.tokens === largestTip.tokens &&
-    tip.username.toLocaleLowerCase() === largestTip.username.toLocaleLowerCase() &&
-    tip.item === largestTip.item
-  )) {
-    topTipCandidates.push(largestTip);
-  }
-  const topTipRows = topTipCandidates
-    .sort((a, b) => b.tokens - a.tokens || b.timestamp - a.timestamp)
-    .slice(0, 10);
+  const topTipRows = buildDailyTopTipRows(capturedEvents, largestTip);
 
   const uPeak = daily?.userPeak || {};
   const uSamples = Number(daily?.userSamplesCount) || 0;

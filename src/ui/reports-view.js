@@ -2379,6 +2379,7 @@ export function buildPeriodReportHtml(
         bars: summary.newUserBars,
         showCumulative: false,
         variant: "mint",
+        horizontalScroll: true,
       })}
       ${buildInteractiveBarsSvg({
         title: `Usuários recorrentes ${audienceInterval}`,
@@ -2386,6 +2387,7 @@ export function buildPeriodReportHtml(
         bars: summary.returningUserBars,
         showCumulative: false,
         variant: "violet",
+        horizontalScroll: true,
       })}
     `
     : "";
@@ -2397,6 +2399,7 @@ export function buildPeriodReportHtml(
         bars: summary.newTipperBars || [],
         showCumulative: false,
         variant: "amber",
+        horizontalScroll: true,
       })}
       ${buildInteractiveBarsSvg({
         title: `Doadores recorrentes ${audienceInterval}`,
@@ -2404,6 +2407,7 @@ export function buildPeriodReportHtml(
         bars: summary.returningTipperBars || [],
         showCumulative: false,
         variant: "rose",
+        horizontalScroll: true,
       })}
     `
     : "";
@@ -2484,6 +2488,7 @@ export function buildPeriodReportHtml(
         value: bar.tokens,
         tooltip: `${bar.label}: ${bar.tokens} tk em ganhos`,
       })),
+      horizontalScroll: true,
     })
     : "";
   const dailyPeakAudienceChart = dailyAudienceBars.length > 0
@@ -2498,6 +2503,7 @@ export function buildPeriodReportHtml(
       showCumulative: false,
       unitLabel: " espectadores",
       variant: "rose",
+      horizontalScroll: true,
     })
     : "";
   const dailyPaceChart = (summary.dailyPaceBars || []).length > 0
@@ -2508,6 +2514,7 @@ export function buildPeriodReportHtml(
       showCumulative: false,
       unitLabel: " tk/h",
       variant: "sunset",
+      horizontalScroll: true,
     })
     : "";
   const hourlyPaceChart = (summary.hourlyPaceBars || []).length > 0
@@ -2570,6 +2577,7 @@ export function buildPeriodReportHtml(
       bars: summary.largestTipBars,
       showCumulative: false,
       variant: "amber",
+      horizontalScroll: true,
     })
     : "";
   const topTipsChart = summary.topTipRows?.length
@@ -2627,6 +2635,7 @@ export function buildPeriodReportHtml(
       showCumulative: false,
       unitLabel: " usuários",
       variant: "violet",
+      horizontalScroll: true,
     })
     : "";
   const tokensUsersWeekdayChart = summary.tokensUsersWeekdayBars?.length
@@ -2655,26 +2664,10 @@ export function buildPeriodReportHtml(
     ? summary.liveSessionRows
     : [];
   const liveSessionCount = liveSessionRows.length;
-  const topTokenLives = [...liveSessionRows]
-    .sort((a, b) => b.tokens - a.tokens)
-    .slice(0, 20);
   const topGainLives = liveSessionRows
     .filter((session) => session.tokens > 0)
     .sort((a, b) => b.tokens - a.tokens)
     .slice(0, 20);
-  const liveTokenChart = liveSessionCount > 1
-    ? buildInteractiveBarsSvg({
-      title: "Tokens por live no período",
-      subtitle: `Top ${topTokenLives.length} de ${liveSessionCount} lives · maiores totais`,
-      bars: topTokenLives.map((session) => ({
-        label: session.startedAt,
-        value: session.tokens,
-        tooltip: session.tooltip,
-      })),
-      showCumulative: false,
-      variant: "rose",
-    })
-    : "";
   const liveGainChart = topGainLives.length > 1
     ? buildReportHorizontalChart({
       title: "Ganhos por live",
@@ -2704,6 +2697,7 @@ export function buildPeriodReportHtml(
     showCumulative: false,
     unitLabel: "min",
     variant: "amber",
+    horizontalScroll: true,
   });
   const durationDayChart = buildInteractiveBarsSvg({
     title: summary.isWeekly
@@ -2719,6 +2713,7 @@ export function buildPeriodReportHtml(
     showCumulative: false,
     unitLabel: "min",
     variant: "violet",
+    horizontalScroll: true,
   });
   const liveDurationChart = liveSessionCount > 1
     ? buildInteractiveBarsSvg({
@@ -2736,6 +2731,8 @@ export function buildPeriodReportHtml(
       showCumulative: false,
       unitLabel: "min",
       variant: "amber",
+      horizontalScroll: true,
+      scrollableHeight: 220,
     })
     : "";
   const periodComparisonMetrics = comparisonSummary
@@ -2986,6 +2983,7 @@ export function buildPeriodReportHtml(
           subtitle: `${summary.chartBars.length} intervalo(s)`,
           bars: summary.chartBars,
           variant: "sunset",
+          horizontalScroll: true,
         }),
         weekdayTokenChart,
         dailyPaceChart,
@@ -3034,7 +3032,6 @@ export function buildPeriodReportHtml(
         bruteDurationDayChart,
         durationDayChart,
         liveDurationChart,
-        liveTokenChart,
         liveGainChart,
       ],
     )}

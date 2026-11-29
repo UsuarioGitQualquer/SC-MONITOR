@@ -20,6 +20,7 @@ import { requestUIRefresh, UI_REFRESH } from "../core/ui-refresh.js";
 import { getChatMessageActivityKey } from "../core/chat-activity.js";
 
 const TICKET_JOIN_CORRELATION_WINDOW_MS = 15000;
+const ROULETTE_TIP_CORRELATION_WINDOW_MS = 60000;
 const TICKET_SHOW_JOIN_TEXT_PATTERN =
   /\bentrou no show por (?:ingressos?|bilhetes?|tickets?)\b|\bjuntou-se ao (?:ticket show|show de ticket)\b|\bse (?:ha )?uni(?:o|d[oa]) (?:al|a un) (?:ticket show|show de ticket)\b|\b(?:recibio|recibiste)\s+(?:el\s+)?ticket\s+(?:de|del|para el)\s+show\b|\b(?:received|got)\s+(?:the\s+)?ticket\s+(?:for|from)\s+(?:the\s+)?show\b|\bjoined (?:the )?ticket show\b/;
 const TICKET_SHOW_JOIN_USERNAME_PATTERN =
@@ -214,7 +215,7 @@ function addNamedEventTotal(bucket, field, name, amount) {
   bucket[field][key] = total;
 }
 
-function adjustSummaryForReclassification(event, nextType, nextItem) {
+function adjustSummaryForReclassification(event, nextType, nextItem, nextRouletteOutcome = "") {
   if (!event || !state.eventSummaryTotals) return;
   const amount = Number(event.price || event.tokens) || 0;
   if (amount <= 0) return;
@@ -224,7 +225,7 @@ function adjustSummaryForReclassification(event, nextType, nextItem) {
     event.menuOption,
     event.rouletteOutcome,
   );
-  const newKey = getSummaryKey(nextItem, nextType);
+  const newKey = getSummaryKey(nextItem, nextType, "", nextRouletteOutcome);
   if (oldKey === newKey) return;
   const oldEntry = state.eventSummaryTotals[oldKey];
   if (oldEntry) {
@@ -335,13 +336,99 @@ export function registerCapturedEvent(item, price, type, messageId, username, de
 
   const cleanUser = cleanUsername(username);
   let finalItem = item || "—";
-  if (/ingresso|ticket/i.test(String(type)) || /compra de ingresso/i.test(String(finalItem))) {
-    finalItem = `Compra de Ingresso (${cleanUser})`;
-  }
-
   const todayBucket = ensureDailyBucket(localDateKey());
   if (!Array.isArray(todayBucket.capturedEvents)) todayBucket.capturedEvents = [];
   state.capturedEvents = todayBucket.capturedEvents;
+
+  if (
+    itemPrice > 0 &&
+    details.rouletteOutcome &&
+    /roleta|roulette|wheel|spin/i.test(String(type || details.rouletteOutcome))
+  ) {
+    const now = Date.now();
+    const capturedTip = [...(state.capturedEvents || [])]
+      .reverse()
+      .find((event) => {
+        const timestamp = Number(event?.timestamp) || 0;
+        const amount = Number(event?.price ?? event?.tokens) || 0;
+        return (
+          String(event?.type || "") === "Gorjeta Avulsa" &&
+          String(event?.user || "").toLocaleLowerCase() === cleanUser.toLocaleLowerCase() &&
+          amount === itemPrice &&
+          timestamp > 0 &&
+          now - timestamp >= 0 &&
+          now - timestamp <= ROULETTE_TIP_CORRELATION_WINDOW_MS
+        );
+      });
+    const generalTip = [...(state.events || [])]
+      .reverse()
+      .find((event) => {
+        const timestamp = Number(event?.timestamp) || 0;
+        const amount = Number(event?.tokens ?? event?.price) || 0;
+        return (
+          String(event?.type || "") === "Gorjeta Avulsa" &&
+          String(event?.user || "").toLocaleLowerCase() === cleanUser.toLocaleLowerCase() &&
+          amount === itemPrice &&
+          timestamp > 0 &&
+          now - timestamp >= 0 &&
+          now - timestamp <= ROULETTE_TIP_CORRELATION_WINDOW_MS
+        );
+      });
+
+    if (capturedTip || generalTip) {
+      const summaryEvent = capturedTip || generalTip;
+      adjustSummaryForReclassification(
+        summaryEvent,
+        type,
+        finalItem,
+        details.rouletteOutcome,
+      );
+      [capturedTip, generalTip].filter(Boolean).forEach((event) => {
+        event.type = type;
+        event.item = finalItem;
+        event.rouletteOutcome = details.rouletteOutcome;
+        if (capturedTip === event) event.price = itemPrice;
+      });
+      addNamedEventTotal(
+        todayBucket,
+        "rouletteOutcomeTotals",
+        details.rouletteOutcome,
+        itemPrice,
+      );
+      return true;
+    }
+  }
+
+  if (
+    itemPrice > 0 &&
+    /gorjeta avulsa/i.test(String(type || ""))
+  ) {
+    const now = Date.now();
+    const rouletteEvent = [...(state.capturedEvents || [])]
+      .reverse()
+      .find((event) => {
+        const timestamp = Number(event?.timestamp) || 0;
+        const amount = Number(event?.price ?? event?.tokens) || 0;
+        return (
+          (
+            /roleta|roulette|wheel|spin/i.test(String(event?.type || "")) ||
+            /roleta|roulette|wheel|spin/i.test(String(event?.item || ""))
+          ) &&
+          String(event?.user || "").toLocaleLowerCase() === cleanUser.toLocaleLowerCase() &&
+          amount === itemPrice &&
+          timestamp > 0 &&
+          now - timestamp >= 0 &&
+          now - timestamp <= ROULETTE_TIP_CORRELATION_WINDOW_MS
+        );
+      });
+    if (rouletteEvent) {
+      return true;
+    }
+  }
+
+  if (/ingresso|ticket/i.test(String(type)) || /compra de ingresso/i.test(String(finalItem))) {
+    finalItem = `Compra de Ingresso (${cleanUser})`;
+  }
 
   const exists = state.capturedEvents.some((e) => e.id === messageId);
   if (!exists) {
@@ -404,6 +491,7 @@ export function registerCapturedEvent(item, price, type, messageId, username, de
       todayBucket.eventSummaryTotals = JSON.parse(JSON.stringify(state.eventSummaryTotals));
     }
   }
+  return false;
 }
 
 function normalizeFanClubTier(rawTier) {
@@ -1035,17 +1123,19 @@ export function processMessage(
         : (prizeText ? `${pluginName}: ${prizeText}` : fullText);
 
       const isRoulette = /roleta|roulette|wheel|spin/i.test(`${pluginName} ${fullText} ${eventType}`);
-      registerCapturedEvent(fullDetail, pluginPrice, eventType, msgId, name, {
+      const rouletteTipReclassified = registerCapturedEvent(fullDetail, pluginPrice, eventType, msgId, name, {
         rouletteOutcome: isRoulette ? (prizeText || fullDetail) : "",
       });
-      state.events.push({
-        time: time(),
-        timestamp: Date.now(),
-        type: eventType,
-        user: name,
-        tokens: pluginPrice,
-        item: fullDetail,
-      });
+      if (!rouletteTipReclassified) {
+        state.events.push({
+          time: time(),
+          timestamp: Date.now(),
+          type: eventType,
+          user: name,
+          tokens: pluginPrice,
+          item: fullDetail,
+        });
+      }
 
       if (!isBattleship && pluginPrice > 0) {
         autoAddTodo(fullDetail, pluginPrice, pluginName, name);

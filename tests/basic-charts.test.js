@@ -131,6 +131,34 @@ test("renders combined audience and earnings with event markers", () => {
   assert.doesNotMatch(html, /<rect x="[^"]+" y="24" width="2"/);
 });
 
+test("enables horizontal scrolling for combined charts with many variable intervals", () => {
+  const labels = Array.from({ length: 13 }, (_, index) =>
+    `2026-11-${String(index + 1).padStart(2, "0")}`);
+  const html = buildCombinedAudienceEarningsChart({
+    title: "Público e ganhos por dia",
+    audiencePoints: labels.map((label, index) => ({ label, value: index + 1 })),
+    earningsBars: labels.map((label, index) => ({ label, value: index + 1 })),
+    horizontalScroll: true,
+  });
+
+  assert.match(html, /class="scm-interactive-bars-scrollable" tabindex="0"/);
+  assert.match(html, /viewBox="0 0 764 150"/);
+  assert.match(html, />2026-11-13<\/text>/);
+});
+
+test("keeps combined charts at their standard width when scrolling is not opted in", () => {
+  const html = buildCombinedAudienceEarningsChart({
+    title: "Público e ganhos por horário",
+    audiencePoints: Array.from({ length: 24 }, (_, hour) => ({
+      label: `${String(hour).padStart(2, "0")}:00`,
+      value: hour,
+    })),
+  });
+
+  assert.doesNotMatch(html, /scm-interactive-bars-scrollable/);
+  assert.match(html, /viewBox="0 0 720 150"/);
+});
+
 test("uses a green fill beneath the combined audience curve", () => {
   const html = buildCombinedAudienceEarningsChart({
     audiencePoints: [
@@ -442,4 +470,42 @@ test("supports duration labels and custom units in interactive bar charts", () =
   assert.match(html, />01:30:00<\/text>/);
   assert.match(html, /duração 01:30:00<\/title>/);
   assert.doesNotMatch(html, /tk<\/title>/);
+});
+
+test("enables horizontal scrolling only for large opted-in bar charts", () => {
+  const largeChart = buildInteractiveBarsSvg({
+    title: "Duração por live",
+    bars: Array.from({ length: 20 }, (_, index) => ({
+      label: `Live ${index + 1}`,
+      value: index + 1,
+    })),
+    horizontalScroll: true,
+  });
+  const smallChart = buildInteractiveBarsSvg({
+    title: "Duração por live",
+    bars: Array.from({ length: 10 }, (_, index) => ({
+      label: `Live ${index + 1}`,
+      value: index + 1,
+    })),
+    horizontalScroll: true,
+  });
+
+  assert.match(largeChart, /class="scm-interactive-bars-scrollable" tabindex="0"/);
+  assert.match(largeChart, /viewBox="0 0 1132 122"/);
+  assert.doesNotMatch(smallChart, /scm-interactive-bars-scrollable/);
+  assert.match(smallChart, /viewBox="0 0 360 122"/);
+});
+
+test("supports a custom height for a specific horizontally scrollable chart", () => {
+  const html = buildInteractiveBarsSvg({
+    title: "Duração por live",
+    bars: Array.from({ length: 20 }, (_, index) => ({
+      label: `Live ${index + 1}`,
+      value: index + 1,
+    })),
+    horizontalScroll: true,
+    scrollableHeight: 220,
+  });
+
+  assert.match(html, /viewBox="0 0 1132 220"/);
 });

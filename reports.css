@@ -1164,6 +1164,12 @@ button.danger {
     0 0 16px rgba(0, 229, 255, 0.06);
 }
 
+.scm-report-chart-rows--scrollable {
+  max-height: 430px;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
 .report-time-control {
   display: flex;
   align-items: end;

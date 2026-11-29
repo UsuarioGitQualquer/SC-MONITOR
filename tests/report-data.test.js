@@ -996,7 +996,7 @@ test("classifies private and exclusive show tips without counting them as shows"
   assert.deepEqual(
     buildGainTypeRows(report.eventSummaryTotals).map(({ label, value }) => ({ label, value })),
     [
-      { label: "Gorjeta para o show exclusivo", value: 90 },
+      { label: "Gorjeta no Show Exclusivo", value: 90 },
       { label: "Gorjeta no show privado", value: 45 },
     ],
   );
@@ -1038,7 +1038,7 @@ test("includes manual private and exclusive show tips in the individual tip rank
   assert.deepEqual(
     report.topTipRows.map(({ username, tokens, type }) => ({ username, tokens, type })),
     [
-      { username: "ExclusiveUser", tokens: 90, type: "Gorjeta para o show exclusivo" },
+      { username: "ExclusiveUser", tokens: 90, type: "Gorjeta no Show Exclusivo" },
       { username: "PrivateUser", tokens: 45, type: "Gorjeta no show privado" },
     ],
   );

@@ -842,6 +842,28 @@ function buildGainTypeChart(eventSummaryTotals, daysWithData = 0) {
   });
 }
 
+function formatTopTipLabel(tip, index, dateBr = "") {
+  const type = String(tip?.type || "").trim();
+  const item = String(tip?.item || "").trim();
+  const detail = item &&
+    !/^(?:menu|roleta|gorjeta(?: avulsa)?|roulette|wheel|spin)$/i.test(item) &&
+    item.toLocaleLowerCase() !== type.toLocaleLowerCase()
+      ? item
+          .replace(/^(?:menu(?: de gorjetas)?|roleta|roulette|wheel|spin)\s*[:>›»→\-–—]\s*/i, "")
+          .trim()
+      : "";
+  const category = type && /^(?:menu|roleta)$/i.test(type)
+    ? type
+    : "";
+  const parts = [
+    `#${index + 1} ${tip?.username || ""}`.trim(),
+    category || type,
+    detail,
+    dateBr,
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
+
 function buildPopularItemsChart(
   title,
   rows = [],
@@ -1248,7 +1270,7 @@ export function buildDailyAdditionalMetricsHtml(
     rows: topTipRows.map((tip, index) => {
       const [color, secondaryColor] = RANKING_PODIUM_COLORS[index] || ["#fbbf24", "#f97316"];
       return {
-        label: `#${index + 1} ${tip.username} · ${tip.type}`,
+        label: formatTopTipLabel(tip, index),
         value: tip.tokens,
         color,
         secondaryColor,
@@ -2589,7 +2611,7 @@ export function buildPeriodReportHtml(
       rows: summary.topTipRows.map((tip, index) => {
         const [color, secondaryColor] = RANKING_PODIUM_COLORS[index] || ["#fbbf24", "#f97316"];
         return {
-          label: `#${index + 1} ${tip.username} · ${tip.type}${tip.dateBr ? ` · ${tip.dateBr}` : ""}`,
+          label: formatTopTipLabel(tip, index, tip.dateBr),
           value: tip.tokens,
           color,
           secondaryColor,

@@ -286,7 +286,7 @@ async function saveManualEarning(form) {
   const entryType = {
     chat_private: "Chat privado",
     private_tip: "Gorjeta no show privado",
-    exclusive_tip: "Gorjeta para o show exclusivo",
+    exclusive_tip: "Gorjeta no Show Exclusivo",
     private: "Show privado",
     exclusive: "Show exclusivo",
   }[kind];

@@ -184,6 +184,7 @@ export function buildCombinedAudienceEarningsChart({
   earningsBars = [],
   eventMarkers = [],
   cardClassName = "",
+  horizontalScroll = false,
 }) {
   const audience = Array.isArray(audiencePoints) ? audiencePoints : [];
   const earnings = Array.isArray(earningsBars) ? earningsBars : [];
@@ -218,15 +219,11 @@ export function buildCombinedAudienceEarningsChart({
     `;
   }
 
-  const width = 720;
   const height = 150;
   const padL = 28;
   const padR = 8;
   const padT = 24;
   const padB = 24;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-  const gradId = `scm-combined-${Math.random().toString(36).slice(2, 8)}`;
 
   const normalizeLabel = (label) => {
     const text = String(label || "");
@@ -257,8 +254,16 @@ export function buildCombinedAudienceEarningsChart({
     subtitle,
     peakViewers,
     cardClassName,
+    horizontalScroll,
   });
 
+  const isHorizontallyScrollable = horizontalScroll && labels.length > 12;
+  const width = isHorizontallyScrollable
+    ? Math.max(720, labels.length * 56 + 36)
+    : 720;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+  const gradId = `scm-combined-${Math.random().toString(36).slice(2, 8)}`;
   const audienceMap = new Map(audience.map((point) => [normalizeLabel(point.label), point]));
   const earningsMap = new Map(earnings.map((bar) => [normalizeLabel(bar.label), bar]));
   const eventMap = new Map();
@@ -338,7 +343,9 @@ export function buildCombinedAudienceEarningsChart({
     }
   });
 
-  const labelEvery = Math.max(1, Math.ceil(labels.length / 7));
+  const labelEvery = isHorizontallyScrollable
+    ? 1
+    : Math.max(1, Math.ceil(labels.length / 7));
   const barSlot = plotW / labels.length;
   const barWidth = Math.max(6, Math.min(18, barSlot * 0.38));
   const barsSvg = labels.map((label, index) => {
@@ -497,7 +504,8 @@ export function buildCombinedAudienceEarningsChart({
         <strong style="color:#e2e8f0; font-size:12px;">${clean(title)}</strong>
         ${headerBadgesHtml}
       </div>
-      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${clean(title)}" style="width:100%; height:auto; display:block;">
+      ${isHorizontallyScrollable ? `<div class="scm-interactive-bars-scrollable" tabindex="0" role="region" aria-label="${clean(title)} com rolagem horizontal">` : ""}
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${clean(title)}" style="${isHorizontallyScrollable ? `width:${width}px; max-width:none;` : "width:100%;"} height:auto; display:block;">
         <defs>
           <linearGradient id="${gradId}" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stop-color="#22c55e" stop-opacity="0.24" />
@@ -515,6 +523,7 @@ export function buildCombinedAudienceEarningsChart({
         ${linePath ? `<path d="${linePath}" fill="none" stroke="#ff86ad" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />` : ""}
         ${audienceSvg}
       </svg>
+      ${isHorizontallyScrollable ? "</div>" : ""}
       <div style="display:flex; flex-wrap:wrap; gap:12px; margin-top:4px; color:#aab3d6; font-size:9px;">
         <span><i style="display:inline-block;width:16px;height:2px;margin-right:5px;background:#ff86ad;vertical-align:middle;"></i>Público médio</span>
         <span><i style="display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:2px;background:#60a5fa;vertical-align:middle;"></i>Ganhos por intervalo</span>
@@ -728,6 +737,8 @@ export function buildInteractiveBarsSvg({
   unitLabel = "tk",
   variant = "default",
   showAllLabels = false,
+  horizontalScroll = false,
+  scrollableHeight = 122,
 }) {
   if (!Array.isArray(bars) || bars.length === 0) {
     return `
@@ -741,8 +752,11 @@ export function buildInteractiveBarsSvg({
     `;
   }
 
-  const width = 360;
-  const height = 122;
+  const isHorizontallyScrollable = horizontalScroll && bars.length > 10;
+  const width = isHorizontallyScrollable
+    ? Math.max(360, bars.length * 56 + 12)
+    : 360;
+  const height = isHorizontallyScrollable ? scrollableHeight : 122;
   const padL = 6;
   const padR = 6;
   const showValueLabels = bars.length <= 8;
@@ -815,7 +829,8 @@ export function buildInteractiveBarsSvg({
         <strong style="color:${chartStyle.accent}; font-size:12px;">${clean(title)}</strong>
         <span style="font-size:10px; color:${chartStyle.accent}; background:#222a41; padding:3px 8px; border-radius:99px;">${clean(subtitle || "")}</span>
       </div>
-      <svg viewBox="0 0 ${width} ${height}" style="width:100%; max-width:720px; height:auto; display:block; margin:0 auto;">
+      ${isHorizontallyScrollable ? `<div class="scm-interactive-bars-scrollable" tabindex="0" role="region" aria-label="${clean(title)} com rolagem horizontal">` : ""}
+      <svg viewBox="0 0 ${width} ${height}" style="${isHorizontallyScrollable ? `width:${width}px; max-width:none;` : "width:100%; max-width:720px;"} height:auto; display:block; margin:0 auto;">
         <defs>
           <linearGradient id="${barGradId}" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stop-color="${chartStyle.start}" />
@@ -824,6 +839,7 @@ export function buildInteractiveBarsSvg({
         </defs>
         ${barsSvg}
       </svg>
+      ${isHorizontallyScrollable ? "</div>" : ""}
     </div>
   `;
 }

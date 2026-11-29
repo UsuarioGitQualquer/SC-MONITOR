@@ -143,19 +143,21 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      tokens, el pico máximo de espectadores y estadísticas de usuarios y
      ligas.
 
-   - El Flujo de tokens permite elegir bloques de 5, 10 o 30 minutos, o de
-     1 hora. Las diferencias entre el total diario y los registros por minuto
-     se incluyen en el bloque actual; el tooltip identifica los tokens sin
-     hora registrada. Los informes del día muestran esos tokens aparte, en
-     lugar de distribuirlos artificialmente entre los intervalos.
-     El panel de sesión también muestra el flujo promedio de usuarios listados
-     en bloques de 2 minutos, actualizado cada 2 minutos.
+   - El Flujo de tokens permite elegir bloques de 5, 10 o 30 minutos, de
+     1 hora o Automático, que adapta el intervalo a los datos disponibles.
+     Las diferencias entre el total diario y los registros por minuto se
+     incluyen en el bloque actual; el tooltip identifica los tokens sin hora
+     registrada. Los informes del día muestran esos tokens aparte, en lugar de
+     distribuirlos artificialmente entre los intervalos.
+     El flujo promedio de usuarios listados en el panel de sesión permite
+     elegir Automático, 5, 10 o 30 minutos, o 1 hora. El gráfico se recalcula
+     cada 2 minutos.
 
    - La pestaña Usuarios muestra áreas independientes por liga y una línea
-     del total de usuarios listados, en bloques de 2 minutos. El pico de
-     espectadores de la sala sigue apareciendo en el encabezado; los
-     espectadores sin nombre visible no se incluyen en el recuento de
-     usuarios listados.
+     del total de usuarios listados por intervalo. Elige Automático, 5, 10 o
+     30 minutos, o 1 hora. El pico de espectadores de la sala sigue apareciendo
+     en el encabezado; los espectadores sin nombre visible no se incluyen en
+     el recuento de usuarios listados.
 
 
 6. EVENTOS Y RESÚMENES POR SESIÓN O DÍA
@@ -254,10 +256,11 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      eliminar individualmente; los valores aún no enviados se conservan al
      actualizar el informe.
 
-   - Los intervalos de los gráficos se seleccionan automáticamente según la
-     duración registrada:
+   - En los gráficos de Día y Live, Automático elige el intervalo según el
+     tiempo entre la primera y la última muestra disponible por minuto:
      hasta 9 min: 1 min; 10–29 min: 2 min; 30–59 min: 5 min; 1h–1h39: 10 min;
-     1h40–2h59: 20 min; 3h–4h59: 30 min; desde 5h: 1 hora.
+     1h40–2h59: 20 min; 3h–4h59: 30 min; desde 5h: 1 hora. También se puede
+     seleccionar el intervalo manualmente.
 
    - El período también incluye un mapa de calor por día/hora, una cronología
      de actividad y moderación, interacción por usuario, eficiencia de la
@@ -276,10 +279,10 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      show registrados. La sección Shows resume las cantidades y las ganancias;
      en los informes diarios, de Live y por período también permite consultar
      los participantes registrados en cada Ticket show o Show en Grupo. Los
-     gráficos de flujo detallan tokens y usuarios listados;
-     elige el tamaño de los bloques o usa Automático para ajustarlo a la duración
-     registrada. Los tokens sin hora se muestran aparte y no se distribuyen
-     artificialmente entre los bloques.
+     gráficos de flujo detallan tokens y usuarios listados; elige el tamaño de
+     los bloques o usa Automático, que lo ajusta al período entre la primera y
+     la última muestra disponible por minuto. Los tokens sin hora se muestran
+     aparte y no se distribuyen artificialmente entre los bloques.
 
    - Los gráficos e indicadores de audiencia del informe diario muestran la
      retención, los picos/promedios de usuarios y la distribución por liga.
@@ -313,11 +316,13 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      observado en esa hora, no un promedio.
 
    - Los gráficos de lives muestran la frecuencia de días activos, la duración
-     bruta y neta, los tokens y el ritmo por live. Los gráficos de usuarios
-     nuevos/recurrentes y donantes muestran su evolución por agrupación; en las
-     series de donantes, una misma persona puede aparecer en varios días. La
-     comparación entre períodos muestra promedios de tokens y, cuando hay
-     datos, de espectadores.
+     bruta y neta, y las ganancias totales por live. El gráfico de duración por
+     live permite desplazamiento horizontal cuando hay más de 10 lives; el
+     ranking de ganancias permite desplazamiento vertical. El ritmo se muestra en
+     gráficos por período. Los gráficos de usuarios nuevos/recurrentes y
+     donantes muestran su evolución por agrupación; en las series de donantes,
+     una misma persona puede aparecer en varios días. La comparación entre
+     períodos muestra promedios de tokens y, cuando hay datos, de espectadores.
 
    - El mapa de calor organiza los tokens por día de la semana y hora; la
      intensidad del color representa los tokens, y el tooltip también muestra
@@ -424,7 +429,7 @@ CONTROLES DEL PANEL
      historial diario no se borra.
 
    - Recolección automática: mientras el monitoreo está activo, alterna entre
-     las pestañas de chat y usuarios aproximadamente cada 12 segundos para
+     las pestañas de chat y usuarios aproximadamente cada 15 segundos para
      actualizar los eventos y la lista de usuarios; luego vuelve al chat. No
      inicia el monitoreo por sí sola.
 

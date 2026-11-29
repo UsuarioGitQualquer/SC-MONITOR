@@ -205,21 +205,23 @@ select {
 
 .page-header-actions {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 10px;
 }
 
 .language-control {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 7px;
   color: var(--muted-text);
   font-size: 11px;
+  text-align: center;
   white-space: nowrap;
 }
 
 .language-control select {
-  width: auto;
+  width: 100%;
   min-width: 142px;
   padding: 8px 10px;
 }
@@ -1037,7 +1039,7 @@ button.danger {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
   margin-bottom: 16px;
 }
 
@@ -1126,6 +1128,11 @@ button.danger {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.report-chart-group--lives .chart-grid > .scm-cyber-card {
+  align-self: start;
+  height: auto;
+}
+
 .report-chart-group--moderation .chart-grid > .report-card {
   grid-column: 1 / -1;
 }
@@ -1147,7 +1154,7 @@ button.danger {
 .chart-grid > .scm-cyber-card {
   min-width: 0;
   margin-bottom: 0 !important;
-  height: auto;
+  height: 100%;
   box-sizing: border-box;
   padding: 18px !important;
   border-radius: 18px !important;
@@ -1168,6 +1175,12 @@ button.danger {
   max-height: 430px;
   overflow-y: auto;
   padding-right: 8px;
+}
+
+.scm-interactive-bars-scrollable {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .report-time-control {

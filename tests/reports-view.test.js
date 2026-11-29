@@ -62,6 +62,20 @@ test("expands roulette rankings to ten rows and scrolls when there are more", ()
   assert.match(html, /tabindex="0"/);
 });
 
+test("shows the purchased menu or roulette item in individual tip rankings", () => {
+  const html = buildDailyAdditionalMetricsHtml({
+    topTipRows: [
+      { username: "MenuUser", tokens: 100, type: "Menu", item: "Kiss" },
+      { username: "WheelUser", tokens: 80, type: "Roleta", item: "Gold" },
+    ],
+    suspectBots: [],
+    mutedUsers: [],
+  });
+
+  assert.match(html, /#1 MenuUser · Menu · Kiss/);
+  assert.match(html, /#2 WheelUser · Roleta · Gold/);
+});
+
 test("keeps the individual tip chart visible when only the largest tip is available", () => {
   const html = buildDailyAdditionalMetricsHtml({
     topTipRows: [],
@@ -76,7 +90,7 @@ test("keeps the individual tip chart visible when only the largest tip is availa
   });
 
   assert.match(html, /Maiores gorjetas individuais/);
-  assert.match(html, /#1 RouletteUser · Roleta/);
+  assert.match(html, /#1 RouletteUser · Roleta · Show exclusivo/);
   assert.match(html, />35 tk<\/span>/);
 });
 

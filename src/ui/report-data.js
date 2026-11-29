@@ -508,7 +508,7 @@ function getShowTipCategory(itemName = "", itemType = "") {
     return "Gorjeta no show privado";
   }
   if (/gorjeta.*show\s+exclusivo|exclusive\s+show\s+tip/.test(normalized)) {
-    return "Gorjeta para o show exclusivo";
+    return "Gorjeta no Show Exclusivo";
   }
   return "";
 }

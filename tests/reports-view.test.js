@@ -45,6 +45,24 @@ test("renders daily activity rankings when enabled", () => {
   assert.match(html, /background:linear-gradient\(90deg, #fb923c, #c2410c\)/);
 });
 
+test("keeps the individual tip chart visible when only the largest tip is available", () => {
+  const html = buildDailyAdditionalMetricsHtml({
+    topTipRows: [],
+    largestTip: {
+      username: "RouletteUser",
+      tokens: 35,
+      item: "Roleta: Show exclusivo",
+      type: "Roleta",
+    },
+    suspectBots: [],
+    mutedUsers: [],
+  });
+
+  assert.match(html, /Maiores gorjetas individuais/);
+  assert.match(html, /#1 RouletteUser · Roleta/);
+  assert.match(html, />35 tk<\/span>/);
+});
+
 test("renders behavioral alerts and editable manual lists in reports", () => {
   const html = buildDailyAdditionalMetricsHtml(
     {
@@ -783,6 +801,12 @@ test("renders period totals and weekday summaries", () => {
     periodAvgViewers: 16,
     bestDay: { dateBr: "18/11/2026", tokens: 220 },
     bestTip: { username: "User One", tokens: 90, type: "Gorjeta avulsa", dateBr: "18/11/2026" },
+    topTipRows: [{
+      username: "User One",
+      tokens: 90,
+      type: "Roleta",
+      dateBr: "18/11/2026",
+    }],
     largestTipBars: [{ label: "18/11", value: 90, tooltip: "maior gorjeta: 90 tk" }],
     maxPeak: 40,
     bestTokenHour: { label: "14h", tokens: 30 },
@@ -805,6 +829,14 @@ test("renders period totals and weekday summaries", () => {
         durationSeconds: 3600,
         tooltip: "19/11/2026 · 11:00: 200 tk · 200 tk/h · média 15 espectadores",
       },
+      ...Array.from({ length: 9 }, (_, index) => ({
+        label: `Live extra ${index + 1}`,
+        startedAt: "10:00",
+        tokens: 18 - index,
+        tokensPerHour: 0,
+        durationSeconds: 0,
+        tooltip: `Live extra ${index + 1}`,
+      })),
     ],
     bestLiveByTokens: { label: "18/11 12:00", tokens: 300 },
     bestLiveByPace: { label: "19/11 11:00", tokensPerHour: 200 },
@@ -1103,6 +1135,9 @@ test("renders period totals and weekday summaries", () => {
   assert.match(html, /Melhor horário/);
   assert.match(html, /Maior gorjeta no período/);
   assert.match(html, /Maior gorjeta por dia/);
+  assert.match(html, /Maiores gorjetas individuais/);
+  assert.match(html, /Top 10 do período/);
+  assert.match(html, /#1 User One · Roleta · 18\/11\/2026/);
   assert.match(html, /Live com mais tokens/);
   assert.match(html, /Live com melhor ritmo/);
   assert.match(html, /Tokens por live no período/);
@@ -1125,7 +1160,10 @@ test("renders period totals and weekday summaries", () => {
   assert.match(html, /data-model-id="model-a" data-entry-date="2026-11-18" data-entry-kind="goal" data-entry-index="2"/);
   assert.doesNotMatch(html, /Linha do tempo de metas e shows/);
   assert.doesNotMatch(html, /data-entry-kind="show"/);
-  assert.match(html, /Ritmo de ganhos por live/);
+  assert.match(html, /Ganhos por live/);
+  assert.doesNotMatch(html, /Ritmo de ganhos por live/);
+  assert.match(html, /scm-report-chart-rows--scrollable/);
+  assert.match(html, /18\/11 12:00<\/span>\s*<span[^>]*>300 tk<\/span>/);
   assert.match(html, /Insights · 2026-11-18–2026-11-20 vs\. 2026-11-11–2026-11-17/);
   assert.match(html, /report-chart-group--gains/);
   assert.match(html, /report-chart-group--audience/);

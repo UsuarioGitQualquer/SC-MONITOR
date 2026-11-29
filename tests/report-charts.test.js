@@ -32,6 +32,27 @@ test("renders an explicit empty state when a report chart has no rows", () => {
   assert.match(html, /Sem dados para exibir\./);
 });
 
+test("adds scrolling only when rows exceed the visible row limit", () => {
+  const rows = Array.from({ length: 11 }, (_, index) => ({
+    label: `Live ${index + 1}`,
+    value: 100 - index,
+  }));
+  const html = buildReportHorizontalChart({
+    title: "Ganhos por live",
+    rows,
+    maxVisibleRows: 10,
+  });
+  const htmlAtLimit = buildReportHorizontalChart({
+    title: "Ganhos por live",
+    rows: rows.slice(0, 10),
+    maxVisibleRows: 10,
+  });
+
+  assert.match(html, /scm-report-chart-rows--scrollable/);
+  assert.match(html, /tabindex="0"/);
+  assert.doesNotMatch(htmlAtLimit, /scm-report-chart-rows--scrollable/);
+});
+
 test("renders the Others audience category in report user engagement charts", () => {
   const html = buildReportUsersChart(
     {

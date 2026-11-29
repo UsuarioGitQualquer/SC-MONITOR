@@ -855,7 +855,7 @@ function buildPopularItemsChart(
     subtitle: `${totalCount} registro(s)`,
     accentColor,
     unit: "x",
-    rows: rows.slice(0, 10).map((row, index) => {
+    rows: rows.map((row, index) => {
       const [color, secondaryColor] = RANKING_PODIUM_COLORS[index] || [colorStart, colorEnd];
       return {
         label: `#${index + 1} ${row.label} (${row.count}x)`,
@@ -864,6 +864,7 @@ function buildPopularItemsChart(
         secondaryColor,
       };
     }),
+    maxVisibleRows: 10,
   });
 }
 

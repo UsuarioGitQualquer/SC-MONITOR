@@ -1215,6 +1215,90 @@ test("builds the daily largest-tip report without including shows or ticket purc
   );
 });
 
+test("classifies a roulette result as Roleta without counting the tip twice", () => {
+  const report = buildReportData(
+    { modelId: "model-a", modelName: "Modelo A", dateKey: "2026-01-05" },
+    {
+      capturedEvents: [
+        {
+          id: "roulette-result",
+          user: "RouletteUser",
+          price: 35,
+          item: "Roleta: Show exclusivo",
+          type: "Resultado da Roleta",
+          rouletteOutcome: "Show exclusivo",
+          timestamp: 105000,
+        },
+        {
+          id: "tip",
+          user: "RouletteUser",
+          price: 35,
+          item: "Gorjeta avulsa",
+          type: "Gorjeta Avulsa",
+          timestamp: 100000,
+        },
+        {
+          id: "standalone-roulette",
+          user: "AnotherUser",
+          price: 50,
+          item: "Roleta: Gold",
+          type: "Resultado da Roleta",
+          rouletteOutcome: "Gold",
+          timestamp: 200000,
+        },
+      ],
+    },
+  );
+
+  assert.deepEqual(
+    report.topTipRows.map(({ username, tokens, type }) => ({ username, tokens, type })),
+    [
+      { username: "AnotherUser", tokens: 50, type: "Roleta" },
+      { username: "RouletteUser", tokens: 35, type: "Roleta" },
+    ],
+  );
+});
+
+test("matches each same-value roulette result to a separate tip", () => {
+  const dateKey = "2026-01-05";
+  const capturedEvents = [];
+  [100000, 110000, 120000].forEach((timestamp, index) => {
+    capturedEvents.push(
+      {
+        id: `roulette-${index}`,
+        user: "SAITAMAGg123",
+        price: 60,
+        item: "Roleta: Show exclusivo",
+        type: "Resultado da Roleta",
+        rouletteOutcome: "Show exclusivo",
+        timestamp,
+      },
+      {
+        id: `tip-${index}`,
+        user: "SAITAMAGg123",
+        price: 60,
+        item: "Gorjeta avulsa",
+        type: "Gorjeta Avulsa",
+        timestamp: timestamp + 2000,
+      },
+    );
+  });
+
+  const report = buildReportData(
+    { modelId: "model-a", modelName: "Modelo A", dateKey },
+    { capturedEvents },
+  );
+
+  assert.deepEqual(
+    report.topTipRows.map(({ username, tokens, type }) => ({ username, tokens, type })),
+    Array.from({ length: 3 }, () => ({
+      username: "SAITAMAGg123",
+      tokens: 60,
+      type: "Roleta",
+    })),
+  );
+});
+
 test("ignores malformed minute labels and returns points in time order", () => {
   const points = buildAudienceChartPoints(
     [
@@ -1644,6 +1728,77 @@ test("aggregates period metrics, hourly bars, weekdays, users, and leagues", () 
     granularity: "day",
   });
   assert.deepEqual(dailySummary.newUserBars.map((bar) => bar.value), [4, 2]);
+});
+
+test("ranks individual tips across the period and classifies roulette tips", () => {
+  const firstDate = "2026-01-05";
+  const secondDate = "2026-01-06";
+  const summary = buildPeriodReportSummary({
+    modelId: "model-a",
+    modelEntries: [
+      { modelId: "model-a", dateKey: firstDate, totalTokens: 160 },
+      { modelId: "model-a", dateKey: secondDate, totalTokens: 90 },
+    ],
+    start: firstDate,
+    end: secondDate,
+    dateKeys: [firstDate, secondDate],
+    dailyByDate: {
+      [firstDate]: {
+        capturedEvents: [
+          {
+            id: "menu-100",
+            user: "MenuUser",
+            price: 100,
+            item: "Kiss",
+            type: "menu",
+            menuOption: "Kiss",
+            timestamp: 50000,
+          },
+          {
+            id: "roulette-60",
+            user: "SAITAMAGg123",
+            price: 60,
+            item: "Roleta: Show exclusivo",
+            type: "Resultado da Roleta",
+            rouletteOutcome: "Show exclusivo",
+            timestamp: 100000,
+          },
+          {
+            id: "tip-60",
+            user: "SAITAMAGg123",
+            price: 60,
+            item: "Gorjeta avulsa",
+            type: "Gorjeta Avulsa",
+            timestamp: 102000,
+          },
+        ],
+      },
+      [secondDate]: {
+        capturedEvents: [{
+          id: "tip-90",
+          user: "SecondDateUser",
+          price: 90,
+          item: "Gorjeta avulsa",
+          type: "Gorjeta Avulsa",
+          timestamp: 200000,
+        }],
+      },
+    },
+  });
+
+  assert.deepEqual(
+    summary.topTipRows.map(({ username, tokens, type, dateBr }) => ({
+      username,
+      tokens,
+      type,
+      dateBr,
+    })),
+    [
+      { username: "MenuUser", tokens: 100, type: "Menu", dateBr: "05/01/2026" },
+      { username: "SecondDateUser", tokens: 90, type: "Gorjeta avulsa", dateBr: "06/01/2026" },
+      { username: "SAITAMAGg123", tokens: 60, type: "Roleta", dateBr: "05/01/2026" },
+    ],
+  );
 });
 
 test("keeps period summary metrics safe when no history exists", () => {

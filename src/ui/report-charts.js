@@ -6,8 +6,13 @@ export function buildReportHorizontalChart({
   accentColor = "#00e5ff",
   rows = [],
   unit = " tk",
+  maxVisibleRows,
 }) {
   const validRows = Array.isArray(rows) ? rows : [];
+  const isScrollable =
+    Number.isInteger(maxVisibleRows) &&
+    maxVisibleRows > 0 &&
+    validRows.length > maxVisibleRows;
   if (validRows.length === 0) {
     return `
       <div class="scm-cyber-card scm-report-chart-card" style="--report-accent:${accentColor}; border:1px solid #2b3450; border-radius:12px; background:linear-gradient(145deg,#1b2138,#151a2d);">
@@ -57,7 +62,9 @@ export function buildReportHorizontalChart({
         <strong style="color:${accentColor}; font-size:13px;">${clean(title)}</strong>
         <span style="font-size:10px; color:#c4b5fd; background:#292744; padding:4px 9px; border-radius:99px;">${clean(subtitle || "")}</span>
       </div>
+    <div class="scm-report-chart-rows${isScrollable ? " scm-report-chart-rows--scrollable" : ""}"${isScrollable ? ' tabindex="0"' : ""}>
       ${rowsHtml}
+    </div>
     </div>
   `;
 }

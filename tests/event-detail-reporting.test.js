@@ -1015,6 +1015,88 @@ test("reclassifies a recent same-user tip when the purchase message arrives", ()
   }
 });
 
+test("reclassifies a matching roulette tip instead of counting the original tip twice", () => {
+  const dateKey = localDateKey();
+  state.capturedEvents = [];
+  state.events = [];
+  state.dailyBuckets = { [dateKey]: createEmptyDailyBucket(dateKey) };
+  state.eventSummaryTotals = {};
+
+  registerCapturedEvent("Gorjeta Avulsa", 77, "Gorjeta Avulsa", "tip-77", "hulla91");
+  state.events.push({
+    timestamp: Date.now(),
+    type: "Gorjeta Avulsa",
+    user: "hulla91",
+    tokens: 77,
+    item: "Gorjeta Avulsa",
+  });
+
+  const reclassified = registerCapturedEvent(
+    "Wheel of Fortune: roll eyes",
+    77,
+    "Resultado da Roleta",
+    "roulette-77",
+    "hulla91",
+    { rouletteOutcome: "roll eyes" },
+  );
+
+  assert.equal(reclassified, true);
+  assert.equal(state.capturedEvents.length, 1);
+  assert.equal(state.capturedEvents[0].type, "Resultado da Roleta");
+  assert.equal(state.capturedEvents[0].rouletteOutcome, "roll eyes");
+  assert.equal(state.eventSummaryTotals["Gorjeta Avulsa"], undefined);
+  assert.deepEqual(state.eventSummaryTotals["roll eyes"], {
+    count: 1,
+    tokens: 77,
+    type: "Resultado da Roleta",
+  });
+  assert.deepEqual(state.dailyBuckets[dateKey].rouletteOutcomeTotals["roll eyes"], {
+    label: "roll eyes",
+    count: 1,
+    tokens: 77,
+  });
+});
+
+test("ignores a later Gorjeta Avulsa when a matching roulette result arrived first", () => {
+  const dateKey = localDateKey();
+  state.capturedEvents = [];
+  state.events = [];
+  state.dailyBuckets = { [dateKey]: createEmptyDailyBucket(dateKey) };
+  state.eventSummaryTotals = {};
+
+  registerCapturedEvent(
+    "Wheel of Fortune: RIBBIT RIBBIT",
+    77,
+    "Resultado da Roleta",
+    "roulette-ribbit",
+    "Smitty1111",
+    { rouletteOutcome: "RIBBIT RIBBIT" },
+  );
+
+  const tipIgnored = registerCapturedEvent(
+    "Gorjeta Avulsa",
+    77,
+    "Gorjeta Avulsa",
+    "tip-ribbit",
+    "Smitty1111",
+  );
+
+  assert.equal(tipIgnored, true);
+  assert.equal(state.capturedEvents.length, 1);
+  assert.equal(state.capturedEvents[0].type, "Resultado da Roleta");
+  assert.equal(state.eventSummaryTotals["Gorjeta Avulsa"], undefined);
+  assert.deepEqual(state.eventSummaryTotals["RIBBIT RIBBIT"], {
+    count: 1,
+    tokens: 77,
+    type: "Resultado da Roleta",
+  });
+  assert.deepEqual(state.dailyBuckets[dateKey].rouletteOutcomeTotals["RIBBIT RIBBIT"], {
+    label: "RIBBIT RIBBIT",
+    count: 1,
+    tokens: 77,
+  });
+});
+
 test("accumulates named menu options and roulette outcomes in the daily report bucket", () => {
   const dateKey = localDateKey();
   state.capturedEvents = [];

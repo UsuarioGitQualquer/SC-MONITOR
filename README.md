@@ -138,18 +138,21 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
    - 📅 Consolidado Diário (Hoje): integra todas as lives do dia, incluindo
      tokens, maior pico de espectadores e estatísticas de usuários e ligas.
 
-   - Fluxo de Tokens permite escolher blocos de 5, 10 ou 30 minutos, ou 1 hora.
-     Diferenças entre o total diário e os registros por minuto são recuperadas
-     no bloco atual; o tooltip identifica esses tokens sem horário registrado.
+   - Fluxo de Tokens permite escolher blocos de 5, 10 ou 30 minutos, 1 hora
+     ou Automático, que ajusta o intervalo aos dados disponíveis. Diferenças
+     entre o total diário e os registros por minuto são recuperadas no bloco
+     atual; o tooltip identifica esses tokens sem horário registrado.
      Nos relatórios do dia, tokens sem horário são informados à parte e não
      distribuídos artificialmente pelos intervalos.
-     O painel da live mostra o fluxo médio de pessoas listadas em blocos de
-     2 minutos, atualizado a cada 2 minutos.
+     No painel da live, o fluxo médio de pessoas listadas permite escolher
+     Auto, 5, 10 ou 30 minutos, ou 1 hora. O modo Auto ajusta o bloco aos dados
+     disponíveis, e o gráfico é recalculado a cada 2 minutos.
 
    - A aba Usuários mostra áreas independentes por liga e a linha do total de
-     usuários listados, em blocos de 2 minutos. O pico de espectadores da sala
-     continua indicado no cabeçalho; espectadores sem nick visível não entram
-     na contagem de listados.
+     usuários listados por intervalo. O bloco pode ser definido como Auto, 5,
+     10 ou 30 minutos, ou 1 hora. O pico de espectadores da sala continua
+     indicado no cabeçalho; espectadores sem nick visível não entram na
+     contagem de listados.
 
 6. EVENTOS E RESUMOS POR LIVE OU DIA
 
@@ -240,9 +243,11 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      crie um novo; os valores entram nos totais do dia, da live e do período.
      Cada ganho registrado pode ser apagado individualmente; valores ainda não
      enviados são preservados quando o relatório é atualizado.
-   - Os gráficos usam intervalos automáticos conforme a duração registrada:
+   - Nos gráficos de Dia e Live, o modo Automático escolhe o intervalo pela
+     distância entre a primeira e a última amostra por minuto disponível:
      até 9 min: 1 min; 10–29 min: 2 min; 30–59 min: 5 min; 1h–1h39: 10 min;
-     1h40–2h59: 20 min; 3h–4h59: 30 min; a partir de 5h: 1 hora.
+     1h40–2h59: 20 min; 3h–4h59: 30 min; a partir de 5h: 1 hora. Também é
+     possível selecionar manualmente o intervalo.
    - O período também oferece mapa de calor dia/hora, linha do tempo de atividade e
      moderação, engajamento por usuário, eficiência da audiência, contribuição por liga
      e histórico combinado de metas e shows.
@@ -258,8 +263,10 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      junto da evolução do público e marca os tipos de show registrados. A seção
      Shows resume quantidades e ganhos; nos relatórios diário, de Live e por
      período, também permite consultar os participantes registrados em cada
-     Ticket show e Show em Grupo. Os gráficos de fluxo detalham tokens e pessoas listadas; escolha o
-     tamanho dos blocos ou use Automático, que ajusta o intervalo à duração.
+     Ticket show e Show em Grupo. Os gráficos de fluxo detalham tokens e pessoas
+     listadas; escolha o tamanho dos blocos ou use Automático, que ajusta o
+     intervalo ao período entre a primeira e a última amostra por minuto
+     disponível.
      Tokens sem horário registrado são informados à parte e não são distribuídos
      artificialmente nos blocos.
 
@@ -290,10 +297,12 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      por horário é a maior contagem observada naquela hora, não uma média.
 
    - A área de lives mostra frequência de dias ativos, duração bruta e líquida,
-     tokens e ritmo por live. Os gráficos de novos/recorrentes e doadores mostram
-     a evolução por agrupamento; nas séries de doadores, a mesma pessoa pode
-     aparecer em dias diferentes. A comparação entre períodos exibe médias de
-     tokens e, quando disponíveis, de espectadores.
+     ganhos totais por live e ritmo por período. O gráfico de duração por live
+     permite rolagem horizontal quando há mais de 10 lives; o ranking de ganhos
+     por live permite rolagem vertical. Os gráficos de novos/recorrentes
+     e doadores mostram a evolução por agrupamento; nas séries de doadores, a
+     mesma pessoa pode aparecer em dias diferentes. A comparação entre períodos
+     exibe médias de tokens e, quando disponíveis, de espectadores.
 
    - O mapa de calor organiza tokens por dia da semana e hora; a intensidade da
      cor representa tokens, e o tooltip informa também eventos e público médio.
@@ -389,7 +398,7 @@ CONTROLES DO PAINEL
      live atual. Pausar encerra e salva a live; não apaga o histórico diário.
 
    - Coleta Automática: enquanto o monitoramento está ativo, alterna entre as
-     abas de chat e usuários aproximadamente a cada 12 segundos para atualizar
+     abas de chat e usuários aproximadamente a cada 15 segundos para atualizar
      eventos e a lista de usuários; depois retorna ao chat. Não inicia o
      monitoramento por conta própria.
 

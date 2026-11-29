@@ -45,6 +45,23 @@ test("renders daily activity rankings when enabled", () => {
   assert.match(html, /background:linear-gradient\(90deg, #fb923c, #c2410c\)/);
 });
 
+test("expands roulette rankings to ten rows and scrolls when there are more", () => {
+  const rows = Array.from({ length: 11 }, (_, index) => ({
+    label: `Outcome ${index + 1}`,
+    count: 11 - index,
+    tokens: 0,
+  }));
+  const html = buildDailyAdditionalMetricsHtml({
+    rouletteOutcomeRows: rows,
+    suspectBots: [],
+    mutedUsers: [],
+  }, {}, false);
+
+  assert.match(html, /#11 Outcome 11 \(1x\)/);
+  assert.match(html, /scm-report-chart-rows--scrollable/);
+  assert.match(html, /tabindex="0"/);
+});
+
 test("keeps the individual tip chart visible when only the largest tip is available", () => {
   const html = buildDailyAdditionalMetricsHtml({
     topTipRows: [],
@@ -1075,7 +1092,7 @@ test("renders period totals and weekday summaries", () => {
   for (const weekday of ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"]) {
     assert.match(tokensUsersWeekdaySvg, new RegExp(`>${weekday}</text>`));
   }
-  for (const title of ["Duração por live no período", "Tokens por live no período"]) {
+  for (const title of ["Duração por live no período"]) {
     const svg = getChartSvg(title);
     assert.match(svg, />12:00<\/text>/);
     assert.doesNotMatch(svg, /18\/11 12:00/);
@@ -1140,7 +1157,7 @@ test("renders period totals and weekday summaries", () => {
   assert.match(html, /#1 User One · Roleta · 18\/11\/2026/);
   assert.match(html, /Live com mais tokens/);
   assert.match(html, /Live com melhor ritmo/);
-  assert.match(html, /Tokens por live no período/);
+  assert.doesNotMatch(html, /Tokens por live no período/);
   assert.match(html, /Tempo bruto de live por dia/);
   assert.match(html, /Tempo líquido de live por dia/);
   assert.match(html, /Ritmo de ganhos por dia/);

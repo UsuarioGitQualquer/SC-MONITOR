@@ -128,18 +128,20 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
    - 📅 Daily Summary (Today) combines all broadcasts from the day, including
      tokens, the highest viewer peak, and user and league statistics.
 
-   - Token Flow can use 5-, 10-, or 30-minute blocks, or 1-hour blocks.
-     Differences between the daily total and per-minute records are included
-     in the current block; the tooltip identifies tokens with no recorded
-     timestamp. Day reports show untimed tokens separately rather than
-     artificially distributing them across intervals.
-     The session dashboard also shows the average flow of listed users in
-     2-minute blocks, updated every 2 minutes.
+   - Token Flow can use 5-, 10-, or 30-minute blocks, 1-hour blocks, or Auto,
+     which adapts the interval to available data. Differences between the daily
+     total and per-minute records are included in the current block; the tooltip
+     identifies tokens with no recorded timestamp. Day reports show untimed
+     tokens separately rather than artificially distributing them across
+     intervals.
+     The session dashboard's average listed-user flow supports Auto, 5-, 10-,
+     and 30-minute blocks, or 1-hour blocks. Auto adapts to the available data,
+     and the chart is recalculated every 2 minutes.
 
    - The Users tab shows separate areas for each league and a line for total
-     listed users, in 2-minute blocks. The room's viewer peak remains in the
-     header; viewers without a visible username are not included in the listed
-     user count.
+     listed users by interval. Choose Auto, 5, 10, or 30 minutes, or 1 hour.
+     The room's viewer peak remains in the header; viewers without a visible
+     username are not included in the listed-user count.
 
 
 6. EVENTS AND SUMMARIES BY SESSION OR DAY
@@ -216,10 +218,11 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      one; values are included in day, live, and period totals.
      Unsubmitted values are preserved when the report refreshes.
 
-   - Chart intervals are selected automatically based on the recorded
-     duration:
+   - For Day and Live charts, Auto selects the interval based on the span
+     between the first and last available per-minute samples:
      up to 9 min: 1 min; 10–29 min: 2 min; 30–59 min: 5 min; 1h–1h39: 10 min;
-     1h40–2h59: 20 min; 3h–4h59: 30 min; 5h or more: 1 hour.
+     1h40–2h59: 20 min; 3h–4h59: 30 min; 5h or more: 1 hour. You can also
+     select an interval manually.
 
    - Period reports also include a day/hour heatmap, activity and moderation
      timeline, user engagement, audience efficiency, league contributions,
@@ -236,9 +239,9 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      alongside audience changes and marks recorded show types. The Shows
      section summarizes counts and estimated earnings, with expandable lists
      of participants in each ticket or group show. Flow charts break down
-     tokens and listed users; choose a block size or use Auto to adjust it to
-     the recorded duration. Tokens without a timestamp are shown separately
-     and are not artificially assigned to blocks.
+     tokens and listed users; choose a block size or use Auto, which adjusts
+     to the span of available per-minute samples. Tokens without a timestamp
+     are shown separately and are not artificially assigned to blocks.
 
    - The daily report's audience charts and metrics show retention, user
      peaks/averages, and league distribution. Earnings composition groups
@@ -266,11 +269,13 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      users with tokens is the highest count observed in that hour, not an
      average.
 
-   - Live charts show active-day frequency, gross and net duration, tokens,
-     and pace per live. New/returning-user and tipper charts show changes by
-     grouping; in tipper series, the same person may appear on multiple days.
-     Period comparisons show average tokens and, when available, average
-     viewers.
+   - Live charts show active-day frequency, gross and net duration, and total
+     earnings per live. The duration chart scrolls horizontally when there are
+     more than 10 lives; the earnings ranking scrolls vertically.
+     Pace charts use tokens per hour by period. New/returning-user
+     and tipper charts show changes by grouping; in tipper series, the same
+     person may appear on multiple days. Period comparisons show average
+     tokens and, when available, average viewers.
 
    - The heatmap organizes tokens by weekday and hour; color intensity
      represents tokens, and its tooltip also shows events and average viewers.
@@ -369,15 +374,19 @@ PANEL CONTROLS
      daily history.
 
    - Automatic Collection: while monitoring is active, switches between the
-     chat and users tabs about every 12 seconds to update events and the user
+     chat and users tabs about every 15 seconds to update events and the user
      list, then returns to chat. It does not start monitoring on its own.
 
    - Monitor Room (OFF ⇄ ON): automatically follows the open room. Collection
-     starts when a live broadcast is detected. When the model goes offline, it
-     waits at least 2 minutes; each new real chat message restarts the wait,
-     but automatic notifications and updates to existing messages do not. If
-     the model returns before monitoring stops, the same live continues; if it
-     returns afterward, a new live starts. Refreshing the page or leaving and
+     starts when a live broadcast or the waiting state is detected. Waiting time
+     counts toward gross duration, not net duration. When the model goes offline,
+     gross time pauses immediately while collection continues during the grace
+     period: 2 minutes from local offline detection and 2 minutes from the last
+     real chat message, whichever deadline is later. The timer does not use the
+     site's relative-time display. Each new real message restarts the inactivity
+     deadline; automatic notifications and updates to existing messages do not.
+     If the model returns before monitoring stops, the same live continues; if
+     it returns afterward, a new live starts. Refreshing the page or leaving and
      re-entering the room continues to start a new live, as it does today.
      Navigating to another room ends collection for the monitored room. Turning
      this option off disables automation but does not pause monitoring already

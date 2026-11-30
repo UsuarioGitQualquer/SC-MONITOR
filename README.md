@@ -1,4 +1,3 @@
-[Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 SC MONITOR - VERSÃO 5.1.0
 ========================================================================
 
@@ -15,6 +14,7 @@ usuários e registros de moderação organizados por usuário. Também aprimora 
 visualização conjunta de ganhos e audiência. Mantém a detecção offline da
 versão 5.0.3 e as melhorias analíticas da versão 5.0.
 
+[Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 
 ------------------------------------------------------------------------
 📌 NOVIDADES DA VERSÃO 5.1.0

@@ -13,6 +13,7 @@ behavior alerts, manual user lists, and moderation records grouped by user. It
 also improves combined earnings and audience charts. It retains the offline
 detection improvements from 5.0.3 and the analytics introduced in 5.0.
 
+[Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 
 ------------------------------------------------------------------------
 📌 VERSION 5.1.0 HIGHLIGHTS

@@ -661,7 +661,16 @@ export function saveDailyStats(
           );
         }
         const dayDeltaTokens = Math.max(0, currentGlobalTokens - daily.dayStartTokens);
-        daily.dailyTokens = Math.max(Number(existingBucket.dailyTokens) || 0, dayDeltaTokens);
+        const liveSessionTokenTotal = Object.values(daily.liveSessions || {}).reduce(
+          (sum, session) => sum + Math.max(0, Number(session?.tokens) || 0),
+          0,
+        );
+        daily.dailyTokens = Math.max(
+          Number(existingBucket.dailyTokens) || 0,
+          Number(daily.totalTokensDay) || 0,
+          dayDeltaTokens,
+          liveSessionTokenTotal,
+        );
         daily.totalTokensDay = daily.dailyTokens;
 
         const minuteTokens = Object.values(daily.minuteBuckets).reduce(

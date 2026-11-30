@@ -6,6 +6,7 @@ import {
   buildDailyReportHtml,
   buildPeriodReportHtml,
   buildSessionReportHtml,
+  buildReportInsights,
   formatReportDuration,
 } from "../src/ui/reports-view.js";
 import {
@@ -817,6 +818,31 @@ test("keeps available audience counts when the comparison day has no audience da
   assert.match(html, /Novos usuários<\/td><td>2<\/td><td>—<\/td><td>—<\/td>/);
   assert.match(html, /Usuários recorrentes<\/td><td>1<\/td><td>—<\/td><td>—<\/td>/);
   assert.doesNotMatch(html, /conversão/);
+});
+
+test("renders every insight without scrollable height limits", () => {
+  const shortHtml = buildReportInsights("Insights", [
+    "Um",
+    "Dois",
+    "Três",
+    "Quatro",
+    "Cinco",
+    "Seis",
+  ]);
+  assert.doesNotMatch(shortHtml, /overflow-y:\s*auto/);
+  assert.doesNotMatch(shortHtml, /tabindex="0"/);
+
+  const longHtml = buildReportInsights("Insights", [
+    "Um",
+    "Dois",
+    "Três",
+    "Quatro",
+    "Cinco",
+    "Seis",
+    "Sete",
+  ]);
+  assert.doesNotMatch(longHtml, /overflow-y:\s*auto/);
+  assert.match(longHtml, /Sete/);
 });
 
 test("renders period totals and weekday summaries", () => {

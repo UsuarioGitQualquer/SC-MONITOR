@@ -2593,9 +2593,6 @@ export function buildReportData(room, daily) {
   const dateKey = room?.dateKey || daily?.date || "";
   const manualEvents = getManualEarningEvents(daily);
 
-  const totalTokens = Math.round(getDailyTokenTotal(daily, room?.totalTokens)) +
-    getManualEarningTotal(manualEvents);
-
   const peakViewers = Math.max(
     Number(daily?.peakViewersDay) || 0,
     Number(daily?.peakViewers) || 0,
@@ -2651,6 +2648,15 @@ export function buildReportData(room, daily) {
             : 0,
       };
     });
+
+  const liveSessionTokens = savedLiveSessions.reduce(
+    (sum, session) => sum + Math.max(0, Number(session?.tokens) || 0),
+    0,
+  );
+  const totalTokens = Math.round(Math.max(
+    getDailyTokenTotal(daily, room?.totalTokens),
+    liveSessionTokens,
+  )) + getManualEarningTotal(manualEvents);
 
   const suspectBots = Array.isArray(daily?.suspectBots)
     ? daily.suspectBots

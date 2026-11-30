@@ -3,6 +3,19 @@ import test from "node:test";
 import { localizeText } from "../src/utils/i18n.js";
 
 test("translates shared interface labels to Spanish and English", () => {
+  assert.equal(localizeText("Insights da live", "es"), "Información destacada de la live");
+  assert.equal(localizeText("Insights do dia", "en"), "Daily insights");
+  assert.equal(localizeText("Insights do período", "es"), "Información destacada del período");
+  assert.equal(localizeText("Resumo diário", "en"), "Daily summary");
+  assert.equal(localizeText("Resumo do período", "es"), "Resumen del período");
+  assert.equal(localizeText("Fluxos ao longo do tempo", "en"), "Flows over time");
+  assert.equal(localizeText("Padrões de atividade", "es"), "Patrones de actividad");
+  assert.equal(localizeText("Dados guardados!", "en"), "Data saved!");
+  assert.equal(localizeText("Falha ao guardar", "es"), "Error al guardar");
+  assert.equal(
+    localizeText("O canal de comunicação com o armazenamento não respondeu.", "en"),
+    "The storage communication channel did not respond.",
+  );
   assert.equal(localizeText("Atualizar", "es"), "Actualizar");
   assert.equal(localizeText("Atualizar", "en"), "Refresh");
   assert.equal(localizeText("↗ Página de relatório", "es"), "↗ Página del informe");

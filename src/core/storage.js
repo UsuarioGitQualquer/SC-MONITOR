@@ -1,20 +1,48 @@
 function sendStorageRequest(type, payload, onSuccess, onError) {
-  try {
-    chrome.runtime.sendMessage({ type, ...payload }, (response) => {
-      const runtimeError = chrome.runtime.lastError;
-      if (runtimeError) {
-        onError(new Error(runtimeError.message));
-        return;
-      }
-      if (!response?.ok) {
-        onError(new Error(response?.error || "Falha ao acessar o armazenamento."));
-        return;
-      }
-      onSuccess(response);
-    });
-  } catch (error) {
-    onError(error);
-  }
+  let attempt = 0;
+  const maxAttempts = 3;
+
+  const send = () => {
+    try {
+      let completed = false;
+      const timeoutId = setTimeout(() => {
+        if (completed) return;
+        completed = true;
+        if (attempt < maxAttempts - 1) {
+          attempt += 1;
+          setTimeout(send, attempt * 100);
+        } else {
+          onError(new Error("O canal de comunicação com o armazenamento não respondeu."));
+        }
+      }, 5000);
+      chrome.runtime.sendMessage({ type, ...payload }, (response) => {
+        if (completed) return;
+        completed = true;
+        clearTimeout(timeoutId);
+        const runtimeError = chrome.runtime.lastError;
+        if (runtimeError) {
+          const message = String(runtimeError.message || "");
+          const transient = /message channel closed|asynchronous response|listener indicated/i.test(message);
+          if (transient && attempt < maxAttempts - 1) {
+            attempt += 1;
+            setTimeout(send, attempt * 100);
+            return;
+          }
+          onError(new Error(message));
+          return;
+        }
+        if (!response?.ok) {
+          onError(new Error(response?.error || "Falha ao acessar o armazenamento."));
+          return;
+        }
+        onSuccess(response);
+      });
+    } catch (error) {
+      onError(error);
+    }
+  };
+
+  send();
 }
 
 function getFromLocalStorage(keys) {

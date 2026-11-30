@@ -1175,6 +1175,23 @@ test("prepares daily and live chart data consistently", () => {
   assert.equal(liveData.tokensWithoutTime, 0);
 });
 
+test("uses live-session totals when the daily baseline makes the stored total inconsistent", () => {
+  const report = buildReportData(
+    { modelId: "model-a", modelName: "Modelo A", dateKey: "2026-11-30", totalTokens: 0 },
+    {
+      date: "2026-11-30",
+      dailyTokens: 0,
+      dayStartTokens: 49853,
+      liveSessions: {
+        "live-a": { sessionId: "live-a", tokens: 2172, startedAtTs: 1 },
+        "live-b": { sessionId: "live-b", tokens: 4445, startedAtTs: 2 },
+      },
+    },
+  );
+
+  assert.equal(report.totalTokens, 6617);
+});
+
 test("builds the daily largest-tip report without including shows or ticket purchases", () => {
   const report = buildReportData(
     { modelId: "model-a", modelName: "Modelo A", dateKey: "2026-01-05" },

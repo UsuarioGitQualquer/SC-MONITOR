@@ -14,6 +14,7 @@ listas manuales de usuarios y registros de moderación agrupados por usuario.
 También mejora los gráficos conjuntos de ganancias y audiencia. Mantiene la
 detección sin conexión de la versión 5.0.3 y las funciones analíticas de la 5.0.
 
+[Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 
 ------------------------------------------------------------------------
 📌 NOVEDADES DE LA VERSIÓN 5.1.0

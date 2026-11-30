@@ -1479,7 +1479,7 @@ function getOptionalReportNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-function buildReportInsights(title, insights) {
+export function buildReportInsights(title, insights) {
   const items = insights.filter(Boolean);
   if (items.length === 0) return "";
   return `

@@ -404,6 +404,64 @@ test("counts a manually created show and its optional participant", () => {
   );
 });
 
+test("uses manually entered start and end times for private and exclusive shows", () => {
+  const startedAt = Date.parse("2026-11-20T21:15:00-03:00");
+  const endedAt = Date.parse("2026-11-20T21:21:00-03:00");
+  const stats = buildDailyShowStats({
+    capturedEvents: [
+      {
+        id: "manual-private-show",
+        timestamp: startedAt,
+        type: "Show Privado",
+        item: "Show privado · ganho manual",
+        showBoundary: "start",
+        manualNewShow: true,
+        manualEntry: true,
+        manualAmount: 255,
+        manualShowStartedAt: startedAt,
+        manualShowEndedAt: endedAt,
+      },
+    ],
+  });
+
+  assert.equal(stats.private.privateShows[0].startedAt, startedAt);
+  assert.equal(stats.private.privateShows[0].endedAt, endedAt);
+  assert.equal(stats.private.privateShows[0].earnings, 255);
+});
+
+test("applies edited times and estimated earnings to an existing show", () => {
+  const startedAt = Date.parse("2026-11-20T21:15:00-03:00");
+  const editedStart = Date.parse("2026-11-20T21:20:00-03:00");
+  const editedEnd = Date.parse("2026-11-20T21:30:00-03:00");
+  const stats = buildDailyShowStats({
+    capturedEvents: [
+      {
+        id: "private-start",
+        timestamp: startedAt,
+        type: "Show Privado",
+        item: "Show Privado (Início)",
+        showBoundary: "start",
+        tokens: 20,
+        manualShowOverrideStartedAt: editedStart,
+        manualShowOverrideEndedAt: editedEnd,
+        manualShowOverrideEarnings: 90,
+      },
+      {
+        id: "private-end",
+        timestamp: startedAt + 5 * 60 * 1000,
+        type: "Show Privado",
+        item: "Show Privado (Fim)",
+        showBoundary: "end",
+      },
+    ],
+  });
+
+  assert.equal(stats.private.privateShows[0].startedAt, editedStart);
+  assert.equal(stats.private.privateShows[0].endedAt, editedEnd);
+  assert.equal(stats.private.privateShows[0].earnings, 90);
+  assert.equal(stats.private.earnings, 90);
+});
+
 test("loads a manually associated user on private and exclusive shows", () => {
   const stats = buildDailyShowStats({
     capturedEvents: [
@@ -1000,6 +1058,37 @@ test("classifies private and exclusive show tips without counting them as shows"
       { label: "Gorjeta no show privado", value: 45 },
     ],
   );
+});
+
+test("adds a manually associated show tip to the selected show earnings", () => {
+  const report = buildReportData(
+    { modelId: "model-a", modelName: "Modelo A", dateKey: "2026-01-05" },
+    {
+      capturedEvents: [
+        {
+          id: "private-show-start",
+          timestamp: 100,
+          type: "Show Privado",
+          item: "Show Privado (Início)",
+          showBoundary: "start",
+        },
+        {
+          id: "linked-private-tip",
+          timestamp: 110,
+          type: "Gorjeta no show privado",
+          item: "Gorjeta no show privado",
+          manualEntry: true,
+          manualAmount: 45,
+          manualShowTargetId: "private-show-start",
+          user: "TipUser",
+        },
+      ],
+    },
+  );
+
+  assert.equal(report.showStats.private.privateShows[0].earnings, 45);
+  assert.equal(report.showStats.private.earnings, 45);
+  assert.deepEqual(report.showStats.private.privateShows[0].participants, ["TipUser"]);
 });
 
 test("includes manual private and exclusive show tips in the individual tip ranking", () => {

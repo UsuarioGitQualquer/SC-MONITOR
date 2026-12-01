@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   removeManualEntryFromDaily,
   setShowParticipantInDaily,
+  updateManualShowInDaily,
 } from "../src/ui/manual-entry-storage.js";
 
 test("removes a manual earning from daily and live copies without changing other events", () => {
@@ -120,4 +121,74 @@ test("matches a saved show without a native event id by its start timestamp", ()
 
   assert.equal(result.updated, true);
   assert.equal(result.daily.capturedEvents[0].showAssociatedUser, "User");
+});
+
+test("updates a manually created show without changing the original stored event", () => {
+  const show = {
+    id: "manual-show",
+    timestamp: 100,
+    type: "Show Exclusivo",
+    item: "Show exclusivo · ganho manual",
+    showBoundary: "start",
+    manualNewShow: true,
+    manualEntry: true,
+    manualShowStartedAt: 100,
+    manualShowEndedAt: 200,
+    manualAmount: 50,
+    price: 50,
+    tokens: 50,
+  };
+  const daily = { manualEarnings: [show] };
+  const result = updateManualShowInDaily(daily, {
+    showId: show.id,
+    showType: "exclusive",
+    scope: "day",
+    startedAt: 300,
+    endedAt: 400,
+    earnings: 75,
+  });
+
+  assert.equal(result.updated, true);
+  assert.deepEqual(result.daily.manualEarnings[0], {
+    ...show,
+    manualShowStartedAt: 300,
+    manualShowEndedAt: 400,
+    manualAmount: 75,
+    price: 75,
+    tokens: 75,
+  });
+  assert.equal(daily.manualEarnings[0].manualAmount, 50);
+});
+
+test("updates the selected live show while leaving other sessions unchanged", () => {
+  const show = {
+    id: "live-show",
+    timestamp: 100,
+    type: "Show Privado",
+    item: "Show Privado (Início)",
+    showBoundary: "start",
+  };
+  const daily = {
+    liveSessions: {
+      liveA: { sessionId: "session-a", capturedEvents: [show] },
+      liveB: { sessionId: "session-b", capturedEvents: [{ id: "other-show" }] },
+    },
+  };
+  const result = updateManualShowInDaily(daily, {
+    showId: show.id,
+    showType: "private",
+    scope: "live",
+    sessionId: "session-a",
+    startedAt: 300,
+    endedAt: 400,
+    earnings: 75,
+  });
+
+  assert.equal(result.updated, true);
+  assert.equal(
+    result.daily.liveSessions.liveA.capturedEvents[0].manualShowOverrideEarnings,
+    75,
+  );
+  assert.deepEqual(result.daily.liveSessions.liveB, daily.liveSessions.liveB);
+  assert.equal(show.manualShowOverrideEarnings, undefined);
 });

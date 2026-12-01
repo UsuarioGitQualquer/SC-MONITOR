@@ -471,6 +471,14 @@ test("renders daily report details and escapes user content", () => {
   assert.match(html, /name="amount"/);
   assert.match(html, /name="username"/);
   assert.match(html, /name="showId"/);
+  assert.match(html, /data-manual-show-times/);
+  assert.match(html, /name="showStartTime"/);
+  assert.match(html, /name="showEndTime"/);
+  assert.match(html, /data-manual-show-placeholder/);
+  assert.match(html, /data-show-start-time=/);
+  assert.match(html, /data-show-end-time=/);
+  assert.match(html, /data-show-earnings=/);
+  assert.match(html, /data-manual-entry-submit/);
   assert.match(html, /Ganhos manuais registrados/);
   assert.match(html, /17 tk/);
   assert.match(html, /class="report-delete-manual-entry" data-model-id="model-a" data-entry-date="2026-11-20" data-entry-id="manual-private-chat"/);

@@ -47,6 +47,7 @@ import { canRestoreManualEntryDraft } from "./manual-entry-draft.js";
 import {
   removeManualEntryFromDaily,
   setShowParticipantInDaily,
+  updateManualShowInDaily,
 } from "./manual-entry-storage.js";
 import {
   mergeUserClassifications,
@@ -140,22 +141,64 @@ function writeStorage(values) {
   });
 }
 
-function updateManualEntryForm(form) {
+function updateManualEntryForm(form, loadSelectedShow = false) {
   const kind = form.querySelector('[name="kind"]')?.value || "chat_private";
   const scope = form.querySelector('[name="scope"]')?.value || "day";
   const showControl = form.querySelector("[data-manual-show-control]");
   const showSelect = form.querySelector('[name="showId"]');
+  const showTimes = form.querySelector("[data-manual-show-times]");
+  const startTimeInput = form.querySelector('[name="showStartTime"]');
+  const endTimeInput = form.querySelector('[name="showEndTime"]');
+  const amountInput = form.querySelector('[name="amount"]');
+  const amountLabel = form.querySelector("[data-manual-amount-label]");
+  const submitButton = form.querySelector("[data-manual-entry-submit]");
   if (!showControl || !showSelect) return;
 
-  showControl.hidden = !["private", "exclusive"].includes(kind);
+  const showType = kind === "private" || kind === "private_tip"
+    ? "private"
+    : kind === "exclusive" || kind === "exclusive_tip"
+      ? "exclusive"
+      : "";
+  const isShowEntry = kind === "private" || kind === "exclusive";
+  const isShowTip = kind === "private_tip" || kind === "exclusive_tip";
+  showControl.hidden = !showType;
+  showSelect.required = isShowTip;
+  const placeholder = showSelect.querySelector("[data-manual-show-placeholder]");
+  if (placeholder) {
+    placeholder.textContent = isShowTip ? "Selecione um show" : "Criar um novo show manual";
+  }
   Array.from(showSelect.options).forEach((option) => {
     if (!option.value) return;
     const visible = option.dataset.showScope === scope &&
-      option.dataset.showType === kind;
+      option.dataset.showType === showType;
     option.hidden = !visible;
     option.disabled = !visible;
   });
   if (showSelect.selectedOptions[0]?.hidden) showSelect.value = "";
+
+  const editingShow = isShowEntry && Boolean(showSelect.value);
+  if (loadSelectedShow && isShowEntry) {
+    const selectedShow = showSelect.selectedOptions[0];
+    if (showSelect.value && selectedShow) {
+      if (amountInput) amountInput.value = selectedShow.dataset.showEarnings || "0";
+      if (startTimeInput) startTimeInput.value = selectedShow.dataset.showStartTime || "";
+      if (endTimeInput) endTimeInput.value = selectedShow.dataset.showEndTime || "";
+    } else {
+      if (amountInput) amountInput.value = "";
+      if (startTimeInput) startTimeInput.value = "";
+      if (endTimeInput) endTimeInput.value = "";
+    }
+  }
+  if (showTimes) showTimes.hidden = !isShowEntry;
+  if (startTimeInput) startTimeInput.required = isShowEntry;
+  if (endTimeInput) endTimeInput.required = isShowEntry;
+  if (amountLabel) {
+    amountLabel.textContent = editingShow ? "Ganho estimado em tokens" : "Valor em tokens";
+  }
+  if (submitButton) {
+    submitButton.textContent = editingShow ? "Salvar alterações" : "Adicionar ao relatório";
+  }
+  if (amountInput) amountInput.min = editingShow ? "0" : "1";
 }
 
 function getManualEntryDraftContext() {
@@ -175,6 +218,8 @@ function captureManualEntryDraft(form) {
     amount: form.querySelector('[name="amount"]')?.value || "",
     username: form.querySelector('[name="username"]')?.value || "",
     showId: form.querySelector('[name="showId"]')?.value || "",
+    showStartTime: form.querySelector('[name="showStartTime"]')?.value || "",
+    showEndTime: form.querySelector('[name="showEndTime"]')?.value || "",
   };
 }
 
@@ -189,6 +234,8 @@ function restoreManualEntryDraft(form) {
   const amountInput = form.querySelector('[name="amount"]');
   const usernameInput = form.querySelector('[name="username"]');
   const showSelect = form.querySelector('[name="showId"]');
+  const showStartTimeInput = form.querySelector('[name="showStartTime"]');
+  const showEndTimeInput = form.querySelector('[name="showEndTime"]');
   const availableScope = Array.from(scopeSelect?.options || []).find(
     (option) => option.value === manualEntryDraft.scope && !option.disabled,
   );
@@ -202,6 +249,8 @@ function restoreManualEntryDraft(form) {
   updateManualEntryForm(form);
   if (amountInput) amountInput.value = manualEntryDraft.amount;
   if (usernameInput) usernameInput.value = manualEntryDraft.username;
+  if (showStartTimeInput) showStartTimeInput.value = manualEntryDraft.showStartTime || "";
+  if (showEndTimeInput) showEndTimeInput.value = manualEntryDraft.showEndTime || "";
   if (showSelect) {
     const availableShow = Array.from(showSelect.options).some(
       (option) => option.value === manualEntryDraft.showId && !option.disabled && !option.hidden,
@@ -212,6 +261,7 @@ function restoreManualEntryDraft(form) {
       if (status) status.textContent = "O show selecionado não está mais disponível; escolha outro.";
     }
   }
+  updateManualEntryForm(form);
 }
 
 function setWorkspaceHtml(html) {
@@ -283,6 +333,8 @@ async function saveManualEarning(form) {
     .trim()
     .slice(0, 64);
   const showId = form.querySelector('[name="showId"]')?.value || "";
+  const showStartTime = form.querySelector('[name="showStartTime"]')?.value || "";
+  const showEndTime = form.querySelector('[name="showEndTime"]')?.value || "";
   const entryType = {
     chat_private: "Chat privado",
     private_tip: "Gorjeta no show privado",
@@ -291,17 +343,39 @@ async function saveManualEarning(form) {
     exclusive: "Show exclusivo",
   }[kind];
   const isShowEntry = kind === "private" || kind === "exclusive";
+  const isShowTip = kind === "private_tip" || kind === "exclusive_tip";
+  const showType = kind === "private" || kind === "private_tip" ? "private" : "exclusive";
 
   if (!modelId || !dateKey) throw new Error("Selecione uma modelo e um dia.");
   if (!entryType) throw new Error("Selecione um tipo de ganho válido.");
-  if (!Number.isInteger(amount) || amount <= 0) {
-    throw new Error("Informe um valor inteiro de tokens maior que zero.");
+  const minimumAmount = isShowEntry && showId ? 0 : 1;
+  if (!Number.isInteger(amount) || amount < minimumAmount) {
+    throw new Error(minimumAmount === 0
+      ? "Informe um valor inteiro de tokens igual ou maior que zero."
+      : "Informe um valor inteiro de tokens maior que zero.");
   }
 
   const sessionId = scope === "live" ? selectedSessionAId : "";
   if (scope !== "day" && scope !== "live") throw new Error("Selecione Dia ou Live.");
   if (scope === "live" && !sessionId) {
     throw new Error("Selecione uma live antes de registrar o ganho.");
+  }
+  if (isShowTip && !showId) {
+    throw new Error("Selecione o show relacionado à gorjeta.");
+  }
+
+  let showStartedAt = 0;
+  let showEndedAt = 0;
+  if (isShowEntry) {
+    if (!/^\d{2}:\d{2}$/.test(showStartTime) || !/^\d{2}:\d{2}$/.test(showEndTime)) {
+      throw new Error("Informe o horário de início e fim do show.");
+    }
+    showStartedAt = new Date(`${dateKey}T${showStartTime}:00-03:00`).getTime();
+    showEndedAt = new Date(`${dateKey}T${showEndTime}:00-03:00`).getTime();
+    if (!Number.isFinite(showStartedAt) || !Number.isFinite(showEndedAt)) {
+      throw new Error("Os horários do show são inválidos.");
+    }
+    if (showEndedAt < showStartedAt) showEndedAt += 24 * 60 * 60 * 1000;
   }
 
   const storageKey = `scm:model:${modelId}:daily:${dateKey}`;
@@ -318,7 +392,7 @@ async function saveManualEarning(form) {
     if (!targetSession) throw new Error("A live selecionada não foi encontrada no armazenamento.");
   }
 
-  if (isShowEntry && showId) {
+  if ((isShowEntry || isShowTip) && showId) {
     const targetEvents = scope === "day"
       ? [...capturedEvents, ...getManualEarningEvents(daily)]
       : [
@@ -330,7 +404,7 @@ async function saveManualEarning(form) {
         ),
       ];
     const targetStats = buildDailyShowStats({ capturedEvents: targetEvents });
-    const shows = kind === "private"
+    const shows = showType === "private"
       ? targetStats.private.privateShows
       : targetStats.exclusive.exclusiveShows;
     if (!shows.some((show) => show.id === showId)) {
@@ -338,7 +412,26 @@ async function saveManualEarning(form) {
     }
   }
 
-  let timestamp = Date.now();
+  if (isShowEntry && showId) {
+    const result = updateManualShowInDaily(daily, {
+      showId,
+      showType,
+      scope,
+      sessionId,
+      startedAt: showStartedAt,
+      endedAt: showEndedAt,
+      earnings: amount,
+    });
+    if (!result.updated) {
+      throw new Error("Não foi possível localizar o show selecionado para editar.");
+    }
+    result.daily.modelId = modelId;
+    result.daily.date = dateKey;
+    await writeStorage({ [storageKey]: result.daily });
+    return { amount, entryType, updatedShow: true };
+  }
+
+  let timestamp = showStartedAt || Date.now();
   if (scope === "live") {
     const endedAt = Number(targetSession.endedAtTs) || 0;
     const startedAt = Number(targetSession.startedAtTs) || 0;
@@ -350,6 +443,9 @@ async function saveManualEarning(form) {
   }
   const entryId = `manual-${timestamp}-${Math.random().toString(36).slice(2, 10)}`;
   const showLabel = kind === "private" ? "Show privado" : "Show exclusivo";
+  const manualShowLabel = showId
+    ? String(form.querySelector('[name="showId"]')?.selectedOptions[0]?.textContent || "").trim()
+    : "";
   const entry = {
     id: entryId,
     timestamp,
@@ -367,9 +463,14 @@ async function saveManualEarning(form) {
     user: username,
     scope,
     ...(sessionId ? { sessionId } : {}),
-    ...(showId ? { manualShowTargetId: showId } : {}),
+    ...(showId ? { manualShowTargetId: showId, manualShowLabel } : {}),
     ...(!showId && isShowEntry
-      ? { showBoundary: "start", manualNewShow: true }
+      ? {
+        showBoundary: "start",
+        manualNewShow: true,
+        manualShowStartedAt: showStartedAt,
+        manualShowEndedAt: showEndedAt,
+      }
       : {}),
   };
 
@@ -1753,7 +1854,9 @@ elements.cancelBackup.addEventListener("click", () => {
 elements.workspace.addEventListener("change", (event) => {
   const form = event.target.closest("[data-manual-entry-form]");
   if (form) {
-    updateManualEntryForm(form);
+    if (["scope", "kind", "showId"].includes(event.target.name)) {
+      updateManualEntryForm(form, true);
+    }
     captureManualEntryDraft(form);
     return;
   }
@@ -1841,9 +1944,11 @@ elements.workspace.addEventListener("submit", (event) => {
   if (button) button.disabled = true;
   if (status) status.textContent = "Salvando…";
   saveManualEarning(form)
-    .then(async ({ amount, entryType }) => {
+    .then(async ({ amount, entryType, updatedShow }) => {
       manualEntryDraft = null;
-      setStatus(`${entryType}: ${amount} tk adicionados ao relatório.`);
+      setStatus(updatedShow
+        ? `${entryType}: ${amount} tk salvos no show.`
+        : `${entryType}: ${amount} tk adicionados ao relatório.`);
       try {
         await renderSelectedReport();
       } catch (error) {

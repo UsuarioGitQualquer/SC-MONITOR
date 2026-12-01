@@ -253,6 +253,20 @@ function formatShowTime(timestamp) {
     : "Não registrado";
 }
 
+function formatShowTimeInput(timestamp) {
+  const value = Number(timestamp);
+  if (!Number.isFinite(value) || value <= 0) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Sao_Paulo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(value));
+  const hour = parts.find((part) => part.type === "hour")?.value || "00";
+  const minute = parts.find((part) => part.type === "minute")?.value || "00";
+  return `${hour}:${minute}`;
+}
+
 function buildShowEventMarkers(capturedEvents = []) {
   const events = Array.isArray(capturedEvents)
     ? capturedEvents
@@ -665,13 +679,13 @@ function buildManualEarningsForm({
       const showId = String(show.id || "");
       if (!showId) return "";
       const when = formatShowTime(show.startedAt);
-      return `<option value="${escapeAttribute(showId)}" data-show-scope="${scope}" data-show-type="${type}">${scope === "day" ? "Dia" : "Live"} · ${label} #${index + 1} · ${when}</option>`;
+      return `<option value="${escapeAttribute(showId)}" data-show-scope="${scope}" data-show-type="${type}" data-show-start-time="${escapeAttribute(formatShowTimeInput(show.startedAt))}" data-show-end-time="${escapeAttribute(formatShowTimeInput(show.endedAt))}" data-show-earnings="${Math.max(0, Number(show.earnings) || 0)}">${scope === "day" ? "Dia" : "Live"} · ${label} #${index + 1} · ${when}</option>`;
     }),
   ).join("");
   const manualEntryRows = manualEntries.map((entry) => `
     <li>
       <span class="manual-entry-description">${clean(entry.type || "Ganho manual")} · ${Math.max(0, Number(entry.manualAmount) || 0)} tk</span>
-      <small>${entry.scope === "live" ? "Live" : "Dia"}${entry.user ? ` · ${clean(entry.user)}` : ""}</small>
+      <small>${entry.scope === "live" ? "Live" : "Dia"}${entry.manualShowLabel ? ` · ${clean(entry.manualShowLabel)}` : ""}${entry.user ? ` · ${clean(entry.user)}` : ""}</small>
       ${entry.id && modelId && dateKey
         ? `<button type="button" class="report-delete-manual-entry" data-model-id="${escapeAttribute(modelId)}" data-entry-date="${escapeAttribute(dateKey)}" data-entry-id="${escapeAttribute(entry.id)}" aria-label="Apagar ganho manual: ${clean(entry.type || "Ganho manual")}">Apagar</button>`
         : ""}
@@ -698,21 +712,30 @@ function buildManualEarningsForm({
               <option value="exclusive">Show exclusivo</option>
             </select>
           </label>
-          <label>Valor em tokens
+          <label>
+            <span data-manual-amount-label>Valor em tokens</span>
             <input name="amount" type="number" min="1" step="1" required>
           </label>
           <label>Nick do usuário (opcional)
             <input name="username" type="text" maxlength="64" autocomplete="off">
           </label>
-          <label class="manual-entry-show-control" data-manual-show-control hidden>Show
+          <label class="manual-entry-show-control" data-manual-show-control hidden>Show relacionado
             <select name="showId">
-              <option value="">Criar um novo show manual</option>
+              <option value="" data-manual-show-placeholder>Criar um novo show manual</option>
               ${showOptions}
             </select>
           </label>
+          <div class="manual-entry-show-times" data-manual-show-times hidden>
+            <label>Início do show
+              <input name="showStartTime" type="time">
+            </label>
+            <label>Fim do show
+              <input name="showEndTime" type="time">
+            </label>
+          </div>
         </div>
         <div class="manual-entry-actions">
-          <button type="submit">Adicionar ao relatório</button>
+          <button type="submit" data-manual-entry-submit>Adicionar ao relatório</button>
           <span data-manual-entry-status aria-live="polite"></span>
         </div>
       </form>

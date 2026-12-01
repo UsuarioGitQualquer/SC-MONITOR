@@ -2131,6 +2131,14 @@ tbody tr:hover {
   display: none !important;
 }
 
+.manual-entry-show-times {
+  display: contents;
+}
+
+.manual-entry-show-times[hidden] {
+  display: none;
+}
+
 .manual-entry-actions {
   display: flex;
   align-items: center;

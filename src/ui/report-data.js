@@ -933,7 +933,27 @@ export function buildDailyShowStats(daily = {}) {
       }
       return;
     }
-    if (getShowTipCategory(item, type)) return;
+    const showTipCategory = getShowTipCategory(item, type);
+    if (showTipCategory) {
+      if (event.manualEntry === true && event.manualShowTargetId) {
+        const showType = showTipCategory === "Gorjeta no show privado"
+          ? "private"
+          : "exclusive";
+        const showList = showType === "private"
+          ? stats.private.privateShows
+          : stats.exclusive.exclusiveShows;
+        const targetShow = showList.find(
+          (show) => show.id === String(event.manualShowTargetId),
+        );
+        if (targetShow) {
+          const amount = Math.max(0, Number(event.manualAmount) || 0);
+          stats[showType].earnings += amount;
+          targetShow.earnings += amount;
+          addParticipant(targetShow, event.user);
+        }
+      }
+      return;
+    }
 
     const showType = /show em grupo/.test(combined)
       ? "group"
@@ -965,7 +985,8 @@ export function buildDailyShowStats(daily = {}) {
       (event.showBoundary !== "start" && /\bfim\b/.test(combined));
     if (isEnd) {
       if (activeShows[showType]) {
-        activeShows[showType].endedAt = timestamp;
+        activeShows[showType].endedAt =
+          activeShows[showType].manualShowOverrideEndedAt || timestamp;
         if (showType === "ticket") lastEndedTicketShow = activeShows.ticket;
         activeShows[showType] = null;
       } else if (
@@ -1017,8 +1038,8 @@ export function buildDailyShowStats(daily = {}) {
       (showType === "private" || showType === "exclusive")
     ) {
       const manualShow = attachManualShowFields({
-        startedAt: null,
-        endedAt: null,
+        startedAt: event.manualShowStartedAt ? Number(event.manualShowStartedAt) : null,
+        endedAt: event.manualShowEndedAt ? Number(event.manualShowEndedAt) : null,
         earnings: Math.max(0, Number(event.manualAmount) || 0),
         manual: true,
         associatedUser: event.showAssociatedUser || event.user,
@@ -1064,21 +1085,43 @@ export function buildDailyShowStats(daily = {}) {
         stats.group.groupShows.push(activeShows.group);
         attachRecentParticipants("group", activeShows.group, timestamp);
       } else if (showType === "private") {
-        activeShows.private = attachManualShowFields({
-          startedAt: timestamp,
-          endedAt: null,
+        const show = attachManualShowFields({
+          startedAt: Number(event.manualShowOverrideStartedAt) || timestamp,
+          endedAt: Number(event.manualShowOverrideEndedAt) || null,
           earnings: 0,
           associatedUser: event.showAssociatedUser,
         }, id || eventKey);
-        stats.private.privateShows.push(activeShows.private);
+        Object.defineProperties(show, {
+          manualShowOverrideEndedAt: {
+            value: Number(event.manualShowOverrideEndedAt) || 0,
+          },
+          manualShowOverrideEarnings: {
+            value: event.manualShowOverrideEarnings === undefined
+              ? null
+              : Math.max(0, Number(event.manualShowOverrideEarnings) || 0),
+          },
+        });
+        activeShows.private = show;
+        stats.private.privateShows.push(show);
       } else {
-        activeShows.exclusive = attachManualShowFields({
-          startedAt: timestamp,
-          endedAt: null,
+        const show = attachManualShowFields({
+          startedAt: Number(event.manualShowOverrideStartedAt) || timestamp,
+          endedAt: Number(event.manualShowOverrideEndedAt) || null,
           earnings: 0,
           associatedUser: event.showAssociatedUser,
         }, id || eventKey);
-        stats.exclusive.exclusiveShows.push(activeShows.exclusive);
+        Object.defineProperties(show, {
+          manualShowOverrideEndedAt: {
+            value: Number(event.manualShowOverrideEndedAt) || 0,
+          },
+          manualShowOverrideEarnings: {
+            value: event.manualShowOverrideEarnings === undefined
+              ? null
+              : Math.max(0, Number(event.manualShowOverrideEarnings) || 0),
+          },
+        });
+        activeShows.exclusive = show;
+        stats.exclusive.exclusiveShows.push(show);
       }
       if (
         event.manualEntry === true &&
@@ -1098,6 +1141,18 @@ export function buildDailyShowStats(daily = {}) {
         activeShows[showType].earnings += amount;
       }
     }
+  });
+
+  ["private", "exclusive"].forEach((showType) => {
+    const shows = showType === "private"
+      ? stats.private.privateShows
+      : stats.exclusive.exclusiveShows;
+    shows.forEach((show) => {
+      if (!Number.isFinite(show.manualShowOverrideEarnings)) return;
+      const earnings = show.manualShowOverrideEarnings;
+      stats[showType].earnings += earnings - show.earnings;
+      show.earnings = earnings;
+    });
   });
 
   let unassignedTicketSales = 0;

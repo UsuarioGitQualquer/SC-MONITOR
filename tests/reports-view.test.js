@@ -463,7 +463,7 @@ test("renders daily report details and escapes user content", () => {
   assert.match(html, /data-manual-entry-form/);
   assert.match(html, /name="scope"/);
   assert.match(html, /name="kind"/);
-  assert.match(html, /<option value="chat_private">Gorjeta do chat privado<\/option>/);
+  assert.match(html, /<option value="chat_private">Gorjeta no chat privado<\/option>/);
   assert.match(html, /<option value="private_tip">Gorjeta no show privado<\/option>/);
   assert.match(html, /<option value="exclusive_tip">Gorjeta no Show Exclusivo<\/option>/);
   assert.match(html, /<option value="private">Show privado<\/option>/);

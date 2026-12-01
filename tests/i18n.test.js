@@ -40,8 +40,8 @@ test("translates shared interface labels to Spanish and English", () => {
   );
   assert.equal(localizeText("Gorjeta Avulsa", "es"), "Propina individual");
   assert.equal(localizeText("Gorjeta avulsa", "en"), "One-off tip");
-  assert.equal(localizeText("Gorjeta do chat privado", "es"), "Propina del chat privado");
-  assert.equal(localizeText("Gorjeta do chat privado", "en"), "Private chat tip");
+  assert.equal(localizeText("Gorjeta no chat privado", "es"), "Propina del chat privado");
+  assert.equal(localizeText("Gorjeta no chat privado", "en"), "Private chat tip");
   assert.equal(localizeText("Gorjeta no show privado", "es"), "Propina en show privado");
   assert.equal(localizeText("Gorjeta para o show exclusivo", "en"), "Exclusive show tip");
   assert.equal(localizeText("Gorjeta no Show Exclusivo", "en"), "Exclusive show tip");

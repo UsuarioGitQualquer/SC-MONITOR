@@ -691,7 +691,7 @@ function buildManualEarningsForm({
           </label>
           <label>Tipo de ganho
             <select name="kind">
-              <option value="chat_private">Gorjeta do chat privado</option>
+              <option value="chat_private">Gorjeta no chat privado</option>
               <option value="private_tip">Gorjeta no show privado</option>
               <option value="exclusive_tip">Gorjeta no Show Exclusivo</option>
               <option value="private">Show privado</option>

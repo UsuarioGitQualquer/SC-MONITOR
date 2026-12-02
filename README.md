@@ -340,6 +340,7 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      os demais, inclusive no histórico compartilhado. Backups antigos continuam
      sendo reconhecidos como completos; um backup limitado não pode ser aplicado
      como restauração completa.
+     
      <img width="735" height="457" alt="Backup" src="https://github.com/user-attachments/assets/0f5b9ae7-353f-4f92-a45e-d39975a685a1" />     
 
    - O histórico é armazenado no IndexedDB da extensão, mais adequado para

@@ -417,6 +417,7 @@ PESTAÑAS
      los mensajes moderados del día actual y los usuarios silenciados. Los
      informes conservan el historial de otros días y los mensajes asociados.
      Se puede eliminar un detalle sin cambiar los totales agregados.
+     
      <img width="637" height="320" alt="Pestaña Moderación" src="https://github.com/user-attachments/assets/d9b90e47-a8c1-40cd-90d4-5213edca53f0" />
 
    - 🗂️ Historial: muestra las salas/modelos y los datos diarios guardados,

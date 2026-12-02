@@ -370,6 +370,7 @@ ABAS
    - 📊 Geral: mostra a sala e o estado do monitoramento, tokens da live e
      do dia, tempos bruto e líquido, espectadores e configurações de tarifas
      do Fan Club e dos shows. Os valores de shows são estimativas.
+     <img width="618" height="190" alt="Geral" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
 
    - 👥 Usuários: apresenta os números de audiência, novos e recorrentes,
      ligas, o gráfico de usuários listados e a lista de usuários com tokens,
@@ -377,40 +378,51 @@ ABAS
      Também permite marcar usuários manualmente como Whitelist ou Blacklist e
      exibe alertas heurísticos de comportamento atípico; esses sinais não
      confirmam que uma conta seja bot.
+     <img width="632" height="230" alt="usuario" src="https://github.com/user-attachments/assets/9c1a5a94-4412-4c69-8763-266e2f6d15e0" />
 
    - 💰 Eventos: reúne eventos capturados, como gorjetas, compras de conteúdo,
      menu, metas e shows. Os filtros separam todos, gorjetas, menu e metas/shows.
      Inclui as tarefas/pendências geradas a partir de pedidos e as metas da sala;
      clique em uma tarefa para marcá-la como concluída.
+     
+     <img width="640" height="267" alt="Eventos" src="https://github.com/user-attachments/assets/4436ddc5-37fa-4f0c-b06d-32d0be339c4d" />
 
    - 🛡️ Moderação: permite cadastrar palavras e frases proibidas e consulta
      mensagens moderadas do dia atual e usuários silenciados. Os relatórios por
      período preservam o histórico e as mensagens associadas. É possível
      remover um detalhe sem alterar os totais agregados.
+     <img width="637" height="320" alt="Moderação" src="https://github.com/user-attachments/assets/d9b90e47-a8c1-40cd-90d4-5213edca53f0" />
 
    - 🗂️ Histórico: lista salas/modelos e dados diários salvos, com ações sobre
      os registros. Também permite exportar/importar backups completos ou de uma
      modelo. Pause o monitoramento de todas as abas abertas antes de restaurar.
+     <img width="633" height="251" alt="Histórico" src="https://github.com/user-attachments/assets/a2a24745-8852-4438-a4b5-bbb39b203633" />
 
    - 📑 Relatório: compara dados da live, do dia ou de um período. Selecione a
      sala e as datas para consultar gráficos e métricas; o botão
      “↗ Página de relatório” abre a Página de Relatórios com os relatórios
      detalhados. “Copiar Resumo” e “CSV”
      exportam os dados do relatório selecionado.
+     
+     <img width="640" height="257" alt="pagina de relatorio" src="https://github.com/user-attachments/assets/a47a90f7-c7d0-4974-b3f4-6badae6a0c96" />
 
 
 CONTROLES DO PAINEL
 
    - Idioma: escolha Português (Brasil), Español ou English no cabeçalho do
      painel ou na página de relatórios. A preferência é aplicada às interfaces abertas.
+     
+     <img width="640" height="258" alt="idioma" src="https://github.com/user-attachments/assets/d9a3bc93-32a7-4638-b9c6-852adee1d358" />
 
    - Monitorar / Pausar Monitor: inicia ou encerra manualmente a coleta da
      live atual. Pausar encerra e salva a live; não apaga o histórico diário.
+     <img width="681" height="302" alt="Botão Monitorar" src="https://github.com/user-attachments/assets/d0549c14-3bdd-4ff4-8b36-c87e360c39fe" />
 
    - Coleta Automática: enquanto o monitoramento está ativo, alterna entre as
      abas de chat e usuários aproximadamente a cada 15 segundos para atualizar
      eventos e a lista de usuários; depois retorna ao chat. Não inicia o
      monitoramento por conta própria.
+     <img width="681" height="302" alt="Coleta Automática" src="https://github.com/user-attachments/assets/0d193198-201d-45bd-bf18-6d4a8b3248d7" />
 
    - Monitorar sala (OFF ⇄ ON): acompanha automaticamente a sala aberta. Inicia
      a coleta quando detecta a transmissão ao vivo ou o estado “Em espera”.
@@ -427,12 +439,16 @@ CONTROLES DO PAINEL
      Ao navegar para outra sala, a coleta da sala acompanhada é encerrada.
      Desmarcar esta opção desativa a automação, mas não pausa um monitoramento
      que já esteja em andamento; use “Pausar Monitor”.
+     <img width="686" height="302" alt="Monitorar sala (OFF ⇄ ON)" src="https://github.com/user-attachments/assets/e58a6e9e-b22c-425e-ab01-19a3dadaf26e" />
 
    - Fixar: mantém o painel aberto ao clicar fora dele. Para fechá-lo, use
      “Fechar”.
+     <img width="633" height="251" alt="fixa" src="https://github.com/user-attachments/assets/b2bb62fa-2179-4a40-a6d7-358f7742e3ef" />
 
    - Mover e redimensionar: arraste o painel pelo cabeçalho ou pela barra
      inferior. Ajuste o tamanho arrastando qualquer um dos quatro cantos.
+     
+     <img width="652" height="877" alt="Dimencionar" src="https://github.com/user-attachments/assets/98d74c52-8493-4d01-92a9-b40582ccebd8" />
 
    - Atualizar: solicita uma nova leitura dos dados disponíveis na página.
      Guardar salva os dados locais naquele momento. CSV exporta os dados em

@@ -95,6 +95,7 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
 
 3. CONTABILIZAÇÃO DE SHOWS (PRIVADO, EXCLUSIVO, GRUPO E INGRESSO)
 
+   <img width="1451" height="692" alt="show" src="https://github.com/user-attachments/assets/26bc3a31-c71f-4949-a010-92085d69293e" />   
    - Cobrança e registro imediato no início do show, seguidos de ciclos
 
      precisos a cada 60 segundos ativos.
@@ -256,9 +257,11 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
    - O período também oferece mapa de calor dia/hora, linha do tempo de atividade e
      moderação, engajamento por usuário, eficiência da audiência, contribuição por liga
      e histórico combinado de metas e shows.
-
+     <img width="1794" height="892" alt="pagina relatorio" src="https://github.com/user-attachments/assets/b5c41815-a284-4d27-8cf2-1a4a3a04e03c" />
+     
    COMO LER OS GRÁFICOS DOS RELATÓRIOS
 
+   <img width="1886" height="877" alt="relatorio" src="https://github.com/user-attachments/assets/8a8802dc-5f08-4ca1-8573-a037c72d3236" />
    - Na Página de Relatórios, há três visões: Dia, Live e Período. Escolha o
      modelo/sala e os dados disponíveis; no relatório por período, defina as datas
      e separe os resultados por dia, semana ou mês. Também é possível comparar

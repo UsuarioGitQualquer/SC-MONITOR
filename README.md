@@ -128,6 +128,7 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
 
    - 📊 Painel Analítico (Live Ativa): visão em tempo real com picos e
      médias de espectadores, atividade efetiva, tokens e retenção.
+     <img width="598" height="525" alt="Analítico" src="https://github.com/user-attachments/assets/1bb461de-f68f-4918-8da2-fac3b45937ef" />
 
    - Retenção Hoje apresenta a quantidade de usuários novos e recorrentes,
      além do percentual de retorno. Usuários sem data de primeira visita
@@ -138,6 +139,8 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
 
    - 📅 Consolidado Diário (Hoje): integra todas as lives do dia, incluindo
      tokens, maior pico de espectadores e estatísticas de usuários e ligas.
+     
+     <img width="602" height="620" alt="Diário" src="https://github.com/user-attachments/assets/a77bd62f-160d-4736-958f-c276c4ac62e7" />
 
    - Fluxo de Tokens permite escolher blocos de 5, 10 ou 30 minutos, 1 hora
      ou Automático, que ajusta o intervalo aos dados disponíveis. Diferenças
@@ -154,6 +157,7 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      10 ou 30 minutos, ou 1 hora. O pico de espectadores da sala continua
      indicado no cabeçalho; espectadores sem nick visível não entram na
      contagem de listados.
+     <img width="657" height="561" alt="usuarios" src="https://github.com/user-attachments/assets/c77ac079-2deb-443a-84fa-fd9c5c01fbe5" />
 
 6. EVENTOS E RESUMOS POR LIVE OU DIA
 
@@ -336,6 +340,7 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      os demais, inclusive no histórico compartilhado. Backups antigos continuam
      sendo reconhecidos como completos; um backup limitado não pode ser aplicado
      como restauração completa.
+     <img width="735" height="457" alt="Backup" src="https://github.com/user-attachments/assets/0f5b9ae7-353f-4f92-a45e-d39975a685a1" />     
 
    - O histórico é armazenado no IndexedDB da extensão, mais adequado para
      volumes maiores que o armazenamento chave/valor do navegador.

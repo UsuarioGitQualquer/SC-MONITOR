@@ -355,7 +355,8 @@ TABS
      tokens, total and net time, viewers, and Fan Club/show rate settings.
      Show values are estimates.
      
-     <img width="618" height="190" alt="General tab" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
+     <img width="618" height="190" alt="General tab" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />     
+     <img width="600" height="337" alt="configuracao" src="https://github.com/user-attachments/assets/adf8e6f1-1e56-4bab-bb77-0806e6cb54a2" />
 
    - 👥 Users: shows audience counts, new and returning users, leagues, the
      listed-user chart, and the user list with tokens, tips, and messages.

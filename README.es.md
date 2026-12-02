@@ -128,6 +128,7 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
 
    - 📊 Analítica de sesión activa ofrece en tiempo real los picos y promedios
      de espectadores, la actividad efectiva, los tokens y la retención.
+     
      <img width="598" height="525" alt="Analítica de sesión activa" src="https://github.com/user-attachments/assets/1bb461de-f68f-4918-8da2-fac3b45937ef" />
 
    - Retención de hoy muestra los usuarios nuevos y recurrentes, además del
@@ -141,6 +142,7 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
    - 📅 Resumen diario (hoy) combina todas las transmisiones del día e incluye
      tokens, el pico máximo de espectadores y estadísticas de usuarios y
      ligas.
+     
      <img width="602" height="620" alt="Resumen diario" src="https://github.com/user-attachments/assets/a77bd62f-160d-4736-958f-c276c4ac62e7" />
 
    - El Flujo de tokens permite elegir bloques de 5, 10 o 30 minutos, de
@@ -407,6 +409,7 @@ PESTAÑAS
      propinas, menú y metas/shows. Incluye las tareas generadas a partir de
      solicitudes y las metas de la sala; haz clic en una tarea para marcarla
      como completada.
+     
      <img width="640" height="267" alt="Pestaña Eventos" src="https://github.com/user-attachments/assets/4436ddc5-37fa-4f0c-b06d-32d0be339c4d" />
 
    - 🛡️ Moderación: permite registrar palabras y frases prohibidas y consultar
@@ -426,6 +429,7 @@ PESTAÑAS
      métricas; el botón "↗ Página del informe" abre la Página de Informes con
      los informes detallados. "Copiar resumen" y "CSV" exportan los datos del informe
      seleccionado.
+     
      <img width="640" height="257" alt="Pestaña Informe" src="https://github.com/user-attachments/assets/a47a90f7-c7d0-4974-b3f4-6badae6a0c96" />
 
 
@@ -434,11 +438,13 @@ CONTROLES DEL PANEL
    - Idioma: elige Português (Brasil), Español o English en el encabezado del
      panel o en la página de informes. La preferencia se aplica a las
      interfaces abiertas.
+     
      <img width="640" height="258" alt="Selector de idioma" src="https://github.com/user-attachments/assets/d9a3bc93-32a7-4638-b9c6-852adee1d358" />
 
    - Monitorear / Pausar monitor: inicia o termina manualmente la recolección
      de la sesión actual. Al pausar, la sesión termina y se guarda; el
      historial diario no se borra.
+     
      <img width="681" height="302" alt="Botón de monitoreo" src="https://github.com/user-attachments/assets/d0549c14-3bdd-4ff4-8b36-c87e360c39fe" />
 
    - Recolección automática: mientras el monitoreo está activo, alterna entre
@@ -463,6 +469,7 @@ CONTROLES DEL PANEL
      termina la recolección de la sala monitoreada. Desactivar esta opción
      deshabilita la automatización, pero no pausa un monitoreo que ya esté en
      curso; usa "Pausar monitor".
+     
      <img width="686" height="302" alt="Control de monitoreo de sala" src="https://github.com/user-attachments/assets/e58a6e9e-b22c-425e-ab01-19a3dadaf26e" />
 
    - Fijar: mantiene el panel abierto al hacer clic fuera de él. Para cerrarlo,
@@ -471,6 +478,7 @@ CONTROLES DEL PANEL
 
    - Mover y cambiar tamaño: arrastra el panel desde el encabezado o la barra
      inferior. Ajusta el tamaño arrastrando cualquiera de las cuatro esquinas.
+     
      <img width="652" height="877" alt="Mover y cambiar tamaño del panel" src="https://github.com/user-attachments/assets/98d74c52-8493-4d01-92a9-b40582ccebd8" />
 
    - Actualizar: solicita una nueva lectura de los datos disponibles en la

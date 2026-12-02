@@ -728,6 +728,28 @@
     const liveData = parseLiveStates();
     if (getMonitoring() && !isRoomOfflineNow() && liveData.isLiveActive) {
       startOrTouchLiveSegment(newDay, nowTs, "00:00:00");
+      const continuingShowCategory = liveData.isExclusiveShow
+        ? "Exclusivo"
+        : liveData.isPrivateShow
+          ? "Privado"
+          : liveData.isGroupShow
+            ? "Grupo"
+            : liveData.isTicketShow
+              ? "Ticket"
+              : null;
+      if (
+        continuingShowCategory &&
+        activeShowCategory === continuingShowCategory &&
+        state._showInitialCharged
+      ) {
+        registerShowTokenEvent(
+          continuingShowCategory,
+          0,
+          liveData.groupRatePrice,
+          liveData.groupParticipantsCount,
+          true,
+        );
+      }
     }
   }
 

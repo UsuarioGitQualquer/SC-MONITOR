@@ -131,6 +131,7 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
 
    - 📅 Daily Summary (Today) combines all broadcasts from the day, including
      tokens, the highest viewer peak, and user and league statistics.
+     
      <img width="602" height="620" alt="Daily summary" src="https://github.com/user-attachments/assets/a77bd62f-160d-4736-958f-c276c4ac62e7" />
 
    - Token Flow can use 5-, 10-, or 30-minute blocks, 1-hour blocks, or Auto,
@@ -353,6 +354,7 @@ TABS
    - 📊 General: shows the room and monitoring status, session and daily
      tokens, total and net time, viewers, and Fan Club/show rate settings.
      Show values are estimates.
+     
      <img width="618" height="190" alt="General tab" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
 
    - 👥 Users: shows audience counts, new and returning users, leagues, the
@@ -360,6 +362,7 @@ TABS
      Filters show everyone, new users, or returning users. It also supports
      manual whitelist/blacklist labels and heuristic unusual-behavior alerts;
      these do not confirm that an account is a bot.
+     
      <img width="632" height="230" alt="Users tab" src="https://github.com/user-attachments/assets/9c1a5a94-4412-4c69-8763-266e2f6d15e0" />
 
    - 💰 Events: brings together captured events such as tips, content
@@ -391,11 +394,13 @@ PANEL CONTROLS
    - Language: choose Português (Brasil), Español, or English in the panel
      header or on the reports page. The preference is applied to open
      interfaces.
+     
      <img width="640" height="258" alt="Language selector" src="https://github.com/user-attachments/assets/d9a3bc93-32a7-4638-b9c6-852adee1d358" />
 
    - Monitor / Pause Monitor: manually starts or ends collection for the
      current session. Pausing ends and saves the session; it does not delete
      daily history.
+     
      <img width="681" height="302" alt="Monitor button" src="https://github.com/user-attachments/assets/d0549c14-3bdd-4ff4-8b36-c87e360c39fe" />
 
    - Automatic Collection: while monitoring is active, switches between the

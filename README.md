@@ -418,6 +418,7 @@ CONTROLES DO PAINEL
 
    - Monitorar / Pausar Monitor: inicia ou encerra manualmente a coleta da
      live atual. Pausar encerra e salva a live; não apaga o histórico diário.
+     
      <img width="681" height="302" alt="Botão Monitorar" src="https://github.com/user-attachments/assets/d0549c14-3bdd-4ff4-8b36-c87e360c39fe" />
 
    - Coleta Automática: enquanto o monitoramento está ativo, alterna entre as

@@ -394,7 +394,8 @@ PESTAÑAS
    - 📊 General: muestra la sala y el estado del monitoreo, tokens de la
      sesión y del día, tiempo total y neto, espectadores y ajustes de tarifas
      del Fan Club y los shows. Los valores de los shows son estimaciones.
-     <img width="618" height="190" alt="Pestaña General" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
+     <img width="618" height="190" alt="Pestaña General" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />     
+     <img width="600" height="337" alt="configuracao" src="https://github.com/user-attachments/assets/adf8e6f1-1e56-4bab-bb77-0806e6cb54a2" />
 
    - 👥 Usuarios: presenta las cifras de audiencia, usuarios nuevos y
      recurrentes, ligas, el gráfico de usuarios listados y la lista de

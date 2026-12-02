@@ -88,6 +88,8 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
 
 3. SHOW ACCOUNTING (PRIVATE, EXCLUSIVE, GROUP, AND TICKET)
 
+   <img width="1451" height="692" alt="Show tracking" src="https://github.com/user-attachments/assets/26bc3a31-c71f-4949-a010-92085d69293e" />
+
    - Charges and records are created immediately when a show starts, followed
      by accurate cycles for every 60 active seconds.
 
@@ -118,6 +120,7 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
 
    - 📊 Active Session Analytics provides real-time viewer peaks and
      averages, effective activity, tokens, and retention.
+     <img width="598" height="525" alt="Active session analytics" src="https://github.com/user-attachments/assets/1bb461de-f68f-4918-8da2-fac3b45937ef" />
 
    - Today's Retention shows new and returning users and the return
      percentage. Users whose first-visit date is unknown are classified as
@@ -128,6 +131,7 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
 
    - 📅 Daily Summary (Today) combines all broadcasts from the day, including
      tokens, the highest viewer peak, and user and league statistics.
+     <img width="602" height="620" alt="Daily summary" src="https://github.com/user-attachments/assets/a77bd62f-160d-4736-958f-c276c4ac62e7" />
 
    - Token Flow can use 5-, 10-, or 30-minute blocks, 1-hour blocks, or Auto,
      which adapts the interval to available data. Differences between the daily
@@ -143,6 +147,7 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      listed users by interval. Choose Auto, 5, 10, or 30 minutes, or 1 hour.
      The room's viewer peak remains in the header; viewers without a visible
      username are not included in the listed-user count.
+     <img width="657" height="561" alt="Listed users by league" src="https://github.com/user-attachments/assets/c77ac079-2deb-443a-84fa-fd9c5c01fbe5" />
 
 
 6. EVENTS AND SUMMARIES BY SESSION OR DAY
@@ -182,11 +187,15 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
 
    - Independent timers track total elapsed time and net active time.
 
-   - In Monitor Room mode, when the model goes offline, SC Monitor waits at
-     least 2 minutes. Each new real chat message restarts the wait; automatic
-     notifications and updates to existing messages do not. If there are no
-     messages for that long, the live ends; if the model returns afterward, a
-     new live starts.
+   - In Monitor Room mode, collection starts when SC Monitor detects a live
+     broadcast or the waiting state. Waiting counts toward gross time, but not
+     net time. When the model goes offline, gross time pauses immediately while
+     collection continues during the grace period: 2 minutes from local offline
+     detection and 2 minutes from the last real chat message, whichever
+     deadline is later. The timer does not use the site's relative-time
+     display. Each new real message restarts the inactivity deadline; automatic
+     notifications and updates to existing messages do not. If the deadline
+     expires, the live ends; if the model returns afterward, a new live starts.
 
    - The panel can be dragged by its header or inner bottom bar, which shows
      the date and logo. Its size can be adjusted from all four corners. The
@@ -208,16 +217,20 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      users when that data was saved. The current room king for each day is also
      recorded and shown in daily and period summaries. The Shows section
      summarizes show counts and estimated earnings, and shows each show's
-     start and end times. Ticket shows also display tickets sold and their
-     prices, and ticket/group shows have expandable participant lists when
-     names were captured. Each user appears once with their number of entries.
+     start and end times. Ticket shows also display tickets sold, price per
+     ticket, and estimated earnings when captured; ticket/group shows have
+     expandable participant lists when names were captured. Each user appears
+     once with their number of entries.
      Period reports organize shows in collapsible folders by type and then by
      date, while captured participant lists remain available.
      Day and Live reports also allow manual entries for private-chat, private
      show, and exclusive-show earnings, with an optional username. For private
      and exclusive shows, attach the entry to an existing show or create a new
      one; values are included in day, live, and period totals.
-     Unsubmitted values are preserved when the report refreshes.
+     Each entry can be deleted individually, and unsubmitted values are
+     preserved when the report refreshes. Some announcements, purchases, or
+     tips may not be captured depending on when the extension starts, so
+     displayed values may vary.
 
    - For Day and Live charts, Auto selects the interval based on the span
      between the first and last available per-minute samples:
@@ -228,8 +241,10 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
    - Period reports also include a day/hour heatmap, activity and moderation
      timeline, user engagement, audience efficiency, league contributions,
      and a combined goals-and-shows history.
+     <img width="1794" height="892" alt="Reports page" src="https://github.com/user-attachments/assets/b5c41815-a284-4d27-8cf2-1a4a3a04e03c" />
 
    HOW TO READ THE REPORT CHARTS
+   <img width="1886" height="877" alt="Report charts" src="https://github.com/user-attachments/assets/8a8802dc-5f08-4ca1-8573-a037c72d3236" />
 
    - On the Reports Page, choose one of three views: Day, Live, or Period.
      Select a model/room and the available data. For a period report, set the
@@ -313,6 +328,7 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      the others, including in shared history. Older backups are still
      recognized as full backups; a limited backup cannot be used as a full
      restore.
+     <img width="735" height="457" alt="Backup controls" src="https://github.com/user-attachments/assets/0f5b9ae7-353f-4f92-a45e-d39975a685a1" />
 
    - History is stored in the extension's IndexedDB, which is better suited
      to larger data volumes than the browser's key/value storage.
@@ -337,31 +353,37 @@ TABS
    - 📊 General: shows the room and monitoring status, session and daily
      tokens, total and net time, viewers, and Fan Club/show rate settings.
      Show values are estimates.
+     <img width="618" height="190" alt="General tab" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
 
    - 👥 Users: shows audience counts, new and returning users, leagues, the
      listed-user chart, and the user list with tokens, tips, and messages.
      Filters show everyone, new users, or returning users. It also supports
      manual whitelist/blacklist labels and heuristic unusual-behavior alerts;
      these do not confirm that an account is a bot.
+     <img width="632" height="230" alt="Users tab" src="https://github.com/user-attachments/assets/9c1a5a94-4412-4c69-8763-266e2f6d15e0" />
 
    - 💰 Events: brings together captured events such as tips, content
      purchases, menu items, goals, and shows. Filters separate all events,
      tips, menu, and goals/shows. It includes to-do items generated from
      requests and room goals; click a task to mark it complete.
+     <img width="640" height="267" alt="Events tab" src="https://github.com/user-attachments/assets/4436ddc5-37fa-4f0c-b06d-32d0be339c4d" />
 
    - 🛡️ Moderation: lets you register prohibited words and phrases and review
      current-day moderated messages and muted users. Period reports retain
      historical records and their messages; removing a detail does not change
      aggregate totals.
+     <img width="637" height="320" alt="Moderation tab" src="https://github.com/user-attachments/assets/d9b90e47-a8c1-40cd-90d4-5213edca53f0" />
 
    - 🗂️ History: lists rooms/models and saved daily data, with actions for
      those records. It also supports full or model-specific backup export and
      import. Pause monitoring in every open tab before restoring.
+     <img width="633" height="251" alt="History tab" src="https://github.com/user-attachments/assets/a2a24745-8852-4438-a4b5-bbb39b203633" />
 
    - 📑 Report: compares session, daily, or period data. Select the room and
      dates to view charts and metrics; the "↗ Report page" button opens the
      Reports Page with detailed reports. "Copy Summary" and "CSV" export data from the
      selected report.
+     <img width="640" height="257" alt="Report tab" src="https://github.com/user-attachments/assets/a47a90f7-c7d0-4974-b3f4-6badae6a0c96" />
 
 
 PANEL CONTROLS
@@ -369,14 +391,17 @@ PANEL CONTROLS
    - Language: choose Português (Brasil), Español, or English in the panel
      header or on the reports page. The preference is applied to open
      interfaces.
+     <img width="640" height="258" alt="Language selector" src="https://github.com/user-attachments/assets/d9a3bc93-32a7-4638-b9c6-852adee1d358" />
 
    - Monitor / Pause Monitor: manually starts or ends collection for the
      current session. Pausing ends and saves the session; it does not delete
      daily history.
+     <img width="681" height="302" alt="Monitor button" src="https://github.com/user-attachments/assets/d0549c14-3bdd-4ff4-8b36-c87e360c39fe" />
 
    - Automatic Collection: while monitoring is active, switches between the
      chat and users tabs about every 15 seconds to update events and the user
      list, then returns to chat. It does not start monitoring on its own.
+     <img width="681" height="302" alt="Automatic collection" src="https://github.com/user-attachments/assets/0d193198-201d-45bd-bf18-6d4a8b3248d7" />
 
    - Monitor Room (OFF ⇄ ON): automatically follows the open room. Collection
      starts when a live broadcast or the waiting state is detected. Waiting time
@@ -392,12 +417,15 @@ PANEL CONTROLS
      Navigating to another room ends collection for the monitored room. Turning
      this option off disables automation but does not pause monitoring already
      in progress; use "Pause Monitor".
+     <img width="686" height="302" alt="Monitor Room toggle" src="https://github.com/user-attachments/assets/e58a6e9e-b22c-425e-ab01-19a3dadaf26e" />
 
    - Pin: keeps the panel open when clicking outside it. Use "Close" to close
      the panel.
+     <img width="633" height="251" alt="Pin panel" src="https://github.com/user-attachments/assets/b2bb62fa-2179-4a40-a6d7-358f7742e3ef" />
 
    - Move and resize: drag the panel by its header or bottom bar. Resize it by
      dragging any of the four corners.
+     <img width="652" height="877" alt="Move and resize panel" src="https://github.com/user-attachments/assets/98d74c52-8493-4d01-92a9-b40582ccebd8" />
 
    - Refresh: requests a new read of data available on the page. Save stores
      local data at that moment. CSV exports spreadsheet data; "Clear Session"

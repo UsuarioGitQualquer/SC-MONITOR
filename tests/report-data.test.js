@@ -1091,6 +1091,107 @@ test("adds a manually associated show tip to the selected show earnings", () => 
   assert.deepEqual(report.showStats.private.privateShows[0].participants, ["TipUser"]);
 });
 
+test("counts continuing shows and next-day earnings after midnight", () => {
+  const stats = buildDailyShowStats({
+    capturedEvents: [
+      {
+        id: "private-continuation",
+        timestamp: Date.parse("2026-11-20T00:01:00-03:00"),
+        type: "Show Privado",
+        item: "Show Privado (Início)",
+        showBoundary: "start",
+        tokens: 0,
+      },
+      {
+        id: "private-minute",
+        timestamp: Date.parse("2026-11-20T00:02:00-03:00"),
+        type: "Show Privado",
+        item: "Show Privado (1 min)",
+        tokens: 12,
+      },
+      {
+        id: "private-end",
+        timestamp: Date.parse("2026-11-20T00:03:00-03:00"),
+        type: "Show Privado",
+        item: "Show Privado (Fim)",
+        showBoundary: "end",
+      },
+      {
+        id: "exclusive-continuation",
+        timestamp: Date.parse("2026-11-20T00:04:00-03:00"),
+        type: "Show Exclusivo",
+        item: "Show Exclusivo (Início)",
+        showBoundary: "start",
+        tokens: 0,
+      },
+      {
+        id: "exclusive-minute",
+        timestamp: Date.parse("2026-11-20T00:05:00-03:00"),
+        type: "Show Exclusivo",
+        item: "Show Exclusivo (1 min)",
+        tokens: 20,
+      },
+      {
+        id: "exclusive-end",
+        timestamp: Date.parse("2026-11-20T00:06:00-03:00"),
+        type: "Show Exclusivo",
+        item: "Show Exclusivo (Fim)",
+        showBoundary: "end",
+      },
+      {
+        id: "group-continuation",
+        timestamp: Date.parse("2026-11-20T00:07:00-03:00"),
+        type: "Show em Grupo",
+        item: "Show em Grupo (10tk/min × 2 pessoas - Início)",
+        showBoundary: "start",
+        tokens: 0,
+      },
+      {
+        id: "group-minute",
+        timestamp: Date.parse("2026-11-20T00:08:00-03:00"),
+        type: "Show em Grupo",
+        item: "Show em Grupo (1 min)",
+        tokens: 20,
+      },
+      {
+        id: "group-end",
+        timestamp: Date.parse("2026-11-20T00:09:00-03:00"),
+        type: "Show em Grupo",
+        item: "Show em Grupo (Fim)",
+        showBoundary: "end",
+      },
+      {
+        id: "ticket-continuation",
+        timestamp: Date.parse("2026-11-20T00:10:00-03:00"),
+        type: "Ticket show",
+        item: "Ticket show (Início)",
+        showBoundary: "start",
+        ticketPrice: 15,
+        tokens: 0,
+      },
+      {
+        id: "ticket-end",
+        timestamp: Date.parse("2026-11-20T00:11:00-03:00"),
+        type: "Ticket show",
+        item: "Ticket show (Fim)",
+        showBoundary: "end",
+      },
+    ],
+  });
+
+  assert.equal(stats.private.count, 1);
+  assert.equal(stats.private.earnings, 12);
+  assert.equal(stats.private.privateShows[0].earnings, 12);
+  assert.equal(stats.exclusive.count, 1);
+  assert.equal(stats.exclusive.earnings, 20);
+  assert.equal(stats.exclusive.exclusiveShows[0].earnings, 20);
+  assert.equal(stats.group.count, 1);
+  assert.equal(stats.group.earnings, 20);
+  assert.equal(stats.group.groupShows[0].earnings, 20);
+  assert.equal(stats.ticket.count, 1);
+  assert.equal(stats.ticket.ticketShows[0].ticketPrice, 15);
+});
+
 test("includes manual private and exclusive show tips in the individual tip ranking", () => {
   const report = buildReportData(
     { modelId: "model-a", modelName: "Modelo A", dateKey: "2026-01-05" },

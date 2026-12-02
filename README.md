@@ -442,6 +442,7 @@ CONTROLES DO PAINEL
      Ao navegar para outra sala, a coleta da sala acompanhada é encerrada.
      Desmarcar esta opção desativa a automação, mas não pausa um monitoramento
      que já esteja em andamento; use “Pausar Monitor”.
+     
      <img width="686" height="302" alt="Monitorar sala (OFF ⇄ ON)" src="https://github.com/user-attachments/assets/e58a6e9e-b22c-425e-ab01-19a3dadaf26e" />
 
    - Fixar: mantém o painel aberto ao clicar fora dele. Para fechá-lo, use

@@ -65,11 +65,6 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
    - El menú y la ruleta se leen a partir de los eventos y mensajes mostrados
      en el chat. El monitoreo no lee parámetros de iframe.
 
-   - La parada automática requiere al menos dos minutos sin conexión y sin
-     mensajes reales nuevos. Los avisos automáticos y los cambios en mensajes
-     antiguos no reinician el temporizador.
-
-
 1. HISTORIAL ACUMULATIVO DE METAS DE LA SALA
 
    - Protección contra las actualizaciones del DOM y los cambios de pestaña
@@ -99,6 +94,8 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
 
 
 3. REGISTRO DE SHOWS (PRIVADO, EXCLUSIVO, GRUPO Y TICKET)
+
+   <img width="1451" height="692" alt="Registro de shows" src="https://github.com/user-attachments/assets/26bc3a31-c71f-4949-a010-92085d69293e" />
 
    - Los cargos y registros se crean inmediatamente al comenzar un show y
      luego se calculan ciclos precisos por cada 60 segundos activos.
@@ -131,6 +128,7 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
 
    - 📊 Analítica de sesión activa ofrece en tiempo real los picos y promedios
      de espectadores, la actividad efectiva, los tokens y la retención.
+     <img width="598" height="525" alt="Analítica de sesión activa" src="https://github.com/user-attachments/assets/1bb461de-f68f-4918-8da2-fac3b45937ef" />
 
    - Retención de hoy muestra los usuarios nuevos y recurrentes, además del
      porcentaje de retorno. Los usuarios cuya fecha de primera visita se
@@ -143,6 +141,7 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
    - 📅 Resumen diario (hoy) combina todas las transmisiones del día e incluye
      tokens, el pico máximo de espectadores y estadísticas de usuarios y
      ligas.
+     <img width="602" height="620" alt="Resumen diario" src="https://github.com/user-attachments/assets/a77bd62f-160d-4736-958f-c276c4ac62e7" />
 
    - El Flujo de tokens permite elegir bloques de 5, 10 o 30 minutos, de
      1 hora o Automático, que adapta el intervalo a los datos disponibles.
@@ -151,14 +150,15 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      registrada. Los informes del día muestran esos tokens aparte, en lugar de
      distribuirlos artificialmente entre los intervalos.
      El flujo promedio de usuarios listados en el panel de sesión permite
-     elegir Automático, 5, 10 o 30 minutos, o 1 hora. El gráfico se recalcula
-     cada 2 minutos.
+     elegir Automático, 5, 10 o 30 minutos, o 1 hora. Automático adapta el
+     intervalo a los datos disponibles y el gráfico se recalcula cada 2 minutos.
 
    - La pestaña Usuarios muestra áreas independientes por liga y una línea
      del total de usuarios listados por intervalo. Elige Automático, 5, 10 o
      30 minutos, o 1 hora. El pico de espectadores de la sala sigue apareciendo
      en el encabezado; los espectadores sin nombre visible no se incluyen en
      el recuento de usuarios listados.
+     <img width="657" height="561" alt="Usuarios listados por liga" src="https://github.com/user-attachments/assets/c77ac079-2deb-443a-84fa-fd9c5c01fbe5" />
 
 
 6. EVENTOS Y RESÚMENES POR SESIÓN O DÍA
@@ -267,13 +267,16 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      de actividad y moderación, interacción por usuario, eficiencia de la
      audiencia, contribuciones por liga e historial combinado de metas y
      shows.
+     <img width="1794" height="892" alt="Página de informes" src="https://github.com/user-attachments/assets/b5c41815-a284-4d27-8cf2-1a4a3a04e03c" />
 
    CÓMO LEER LOS GRÁFICOS DE LOS INFORMES
+   <img width="1886" height="877" alt="Gráficos de informes" src="https://github.com/user-attachments/assets/8a8802dc-5f08-4ca1-8573-a037c72d3236" />
 
    - En la Página de Informes hay tres vistas: Día, Live y Período. Elige el
      modelo/sala y los datos disponibles. En el informe por período, define las
      fechas y agrupa los resultados por día, semana o mes. También puedes
-     comparar dos períodos.
+     comparar dos períodos. Las selecciones de filtros se conservan al
+     recargar la página.
 
    - En los informes de Día y Live, el gráfico combinado muestra los tokens
      por intervalo junto con la evolución de la audiencia y marca los tipos de
@@ -362,6 +365,7 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      incluso en el historial compartido. Se siguen reconociendo las copias
      antiguas como completas; una copia limitada no se puede usar como
      restauración completa.
+     <img width="735" height="457" alt="Controles de copia de seguridad" src="https://github.com/user-attachments/assets/0f5b9ae7-353f-4f92-a45e-d39975a685a1" />
 
    - El historial se guarda en IndexedDB de la extensión, más adecuado para
      grandes volúmenes de datos que el almacenamiento clave/valor del navegador.
@@ -388,6 +392,7 @@ PESTAÑAS
    - 📊 General: muestra la sala y el estado del monitoreo, tokens de la
      sesión y del día, tiempo total y neto, espectadores y ajustes de tarifas
      del Fan Club y los shows. Los valores de los shows son estimaciones.
+     <img width="618" height="190" alt="Pestaña General" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
 
    - 👥 Usuarios: presenta las cifras de audiencia, usuarios nuevos y
      recurrentes, ligas, el gráfico de usuarios listados y la lista de
@@ -395,28 +400,33 @@ PESTAÑAS
      todos, los nuevos o los recurrentes. También permite clasificar
      manualmente en lista blanca/negra y muestra alertas heurísticas de
      comportamiento atípico; no confirma que una cuenta sea un bot.
+     <img width="632" height="230" alt="Pestaña Usuarios" src="https://github.com/user-attachments/assets/9c1a5a94-4412-4c69-8763-266e2f6d15e0" />
 
    - 💰 Eventos: reúne los eventos capturados, como propinas, compras de
      contenido, menú, metas y shows. Los filtros separan todos los eventos,
      propinas, menú y metas/shows. Incluye las tareas generadas a partir de
      solicitudes y las metas de la sala; haz clic en una tarea para marcarla
      como completada.
+     <img width="640" height="267" alt="Pestaña Eventos" src="https://github.com/user-attachments/assets/4436ddc5-37fa-4f0c-b06d-32d0be339c4d" />
 
    - 🛡️ Moderación: permite registrar palabras y frases prohibidas y consultar
      los mensajes moderados del día actual y los usuarios silenciados. Los
      informes conservan el historial de otros días y los mensajes asociados.
      Se puede eliminar un detalle sin cambiar los totales agregados.
+     <img width="637" height="320" alt="Pestaña Moderación" src="https://github.com/user-attachments/assets/d9b90e47-a8c1-40cd-90d4-5213edca53f0" />
 
    - 🗂️ Historial: muestra las salas/modelos y los datos diarios guardados,
      con acciones para esos registros. También permite exportar e importar
      copias de seguridad completas o de una modelo. Pausa el monitoreo en
      todas las pestañas abiertas antes de restaurar.
+     <img width="633" height="251" alt="Pestaña Historial" src="https://github.com/user-attachments/assets/a2a24745-8852-4438-a4b5-bbb39b203633" />
 
    - 📑 Informe: compara datos de la sesión, del día o de un período.
      Selecciona la sala y las fechas para consultar los gráficos y las
      métricas; el botón "↗ Página del informe" abre la Página de Informes con
      los informes detallados. "Copiar resumen" y "CSV" exportan los datos del informe
      seleccionado.
+     <img width="640" height="257" alt="Pestaña Informe" src="https://github.com/user-attachments/assets/a47a90f7-c7d0-4974-b3f4-6badae6a0c96" />
 
 
 CONTROLES DEL PANEL
@@ -424,15 +434,18 @@ CONTROLES DEL PANEL
    - Idioma: elige Português (Brasil), Español o English en el encabezado del
      panel o en la página de informes. La preferencia se aplica a las
      interfaces abiertas.
+     <img width="640" height="258" alt="Selector de idioma" src="https://github.com/user-attachments/assets/d9a3bc93-32a7-4638-b9c6-852adee1d358" />
 
    - Monitorear / Pausar monitor: inicia o termina manualmente la recolección
      de la sesión actual. Al pausar, la sesión termina y se guarda; el
      historial diario no se borra.
+     <img width="681" height="302" alt="Botón de monitoreo" src="https://github.com/user-attachments/assets/d0549c14-3bdd-4ff4-8b36-c87e360c39fe" />
 
    - Recolección automática: mientras el monitoreo está activo, alterna entre
      las pestañas de chat y usuarios aproximadamente cada 15 segundos para
      actualizar los eventos y la lista de usuarios; luego vuelve al chat. No
      inicia el monitoreo por sí sola.
+     <img width="681" height="302" alt="Recolección automática" src="https://github.com/user-attachments/assets/0d193198-201d-45bd-bf18-6d4a8b3248d7" />
 
    - Monitorear sala (OFF ⇄ ON): sigue automáticamente la sala abierta.
      Inicia la recolección cuando detecta una transmisión en vivo o el estado
@@ -450,12 +463,15 @@ CONTROLES DEL PANEL
      termina la recolección de la sala monitoreada. Desactivar esta opción
      deshabilita la automatización, pero no pausa un monitoreo que ya esté en
      curso; usa "Pausar monitor".
+     <img width="686" height="302" alt="Control de monitoreo de sala" src="https://github.com/user-attachments/assets/e58a6e9e-b22c-425e-ab01-19a3dadaf26e" />
 
    - Fijar: mantiene el panel abierto al hacer clic fuera de él. Para cerrarlo,
      usa "Cerrar".
+     <img width="633" height="251" alt="Fijar panel" src="https://github.com/user-attachments/assets/b2bb62fa-2179-4a40-a6d7-358f7742e3ef" />
 
    - Mover y cambiar tamaño: arrastra el panel desde el encabezado o la barra
      inferior. Ajusta el tamaño arrastrando cualquiera de las cuatro esquinas.
+     <img width="652" height="877" alt="Mover y cambiar tamaño del panel" src="https://github.com/user-attachments/assets/98d74c52-8493-4d01-92a9-b40582ccebd8" />
 
    - Actualizar: solicita una nueva lectura de los datos disponibles en la
      página. Guardar almacena los datos locales en ese momento. CSV exporta

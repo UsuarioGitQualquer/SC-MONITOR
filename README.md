@@ -129,6 +129,7 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
 
    - 📊 Painel Analítico (Live Ativa): visão em tempo real com picos e
      médias de espectadores, atividade efetiva, tokens e retenção.
+     
      <img width="598" height="525" alt="Analítico" src="https://github.com/user-attachments/assets/1bb461de-f68f-4918-8da2-fac3b45937ef" />
 
    - Retenção Hoje apresenta a quantidade de usuários novos e recorrentes,

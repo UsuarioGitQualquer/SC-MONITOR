@@ -371,6 +371,7 @@ ABAS
      do dia, tempos bruto e líquido, espectadores e configurações de tarifas
      do Fan Club e dos shows. Os valores de shows são estimativas.
      <img width="618" height="190" alt="Geral" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
+     <img width="600" height="337" alt="configuracao" src="https://github.com/user-attachments/assets/adf8e6f1-1e56-4bab-bb77-0806e6cb54a2" />
 
    - 👥 Usuários: apresenta os números de audiência, novos e recorrentes,
      ligas, o gráfico de usuários listados e a lista de usuários com tokens,

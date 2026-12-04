@@ -267,6 +267,7 @@ export function createPanelEventsController({
   localDateKey,
   buildGainTypeChart,
   buildTopDonorsChart,
+  onScopeChange,
 }) {
   let filterMode = "all";
   let scope = "day";
@@ -478,12 +479,17 @@ export function createPanelEventsController({
   function bindSummaryScopeButtons(container) {
     container.querySelectorAll(".scm-event-scope-btn").forEach((button) => {
       button.onclick = () => {
-        scope = button.getAttribute("data-scope") === "session" ? "session" : "day";
-        renderEventsTable();
-        renderEventSummary();
-        renderTopTokenUsers();
+        setScope(button.getAttribute("data-scope"));
       };
     });
+  }
+
+  function setScope(nextScope) {
+    scope = nextScope === "session" ? "session" : "day";
+    renderEventsTable();
+    renderEventSummary();
+    renderTopTokenUsers();
+    onScopeChange?.(scope);
   }
 
   function setFilter(nextFilter) {
@@ -503,5 +509,7 @@ export function createPanelEventsController({
     renderEventsTable,
     renderTopTokenUsers,
     setFilter,
+    setScope,
+    getScope: () => scope,
   };
 }

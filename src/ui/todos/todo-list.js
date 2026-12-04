@@ -1,4 +1,5 @@
 import { clean } from "../../utils/helpers.js";
+import { localDateKey } from "../../core/state.js";
 
 function escapeAttribute(value) {
   return String(value ?? "")
@@ -9,7 +10,28 @@ function escapeAttribute(value) {
     .replace(/>/g, "&gt;");
 }
 
-export function buildTodoListView(todos = []) {
+export function filterTodosByScope(
+  todos = [],
+  scope = "day",
+  { dateKey = "", sessionId = "", sessionStartedAtTs = 0 } = {},
+) {
+  return todos.filter((todo) => {
+    const createdAt = Number(todo?.createdAt) || 0;
+    if (scope === "session") {
+      if (todo?.sessionId && sessionId) {
+        return String(todo.sessionId) === String(sessionId);
+      }
+      return Number(sessionStartedAtTs) > 0 && createdAt >= Number(sessionStartedAtTs);
+    }
+
+    const todoDateKey = String(
+      todo?.dateKey || (createdAt > 0 ? localDateKey(createdAt) : ""),
+    );
+    return !dateKey || !todoDateKey || todoDateKey === dateKey;
+  });
+}
+
+export function buildTodoListView(todos = [], scope = "day") {
   const pendingCount = todos.filter((todo) => !todo?.done).length;
   const doneCount = todos.filter((todo) => Boolean(todo?.done)).length;
   const pendingTokens = todos
@@ -52,7 +74,13 @@ export function buildTodoListView(todos = []) {
       <div style="font-size: 10.5px; color: #8b92b8;">
         Pendentes:         <strong style="color:#facc15;">${pendingCount}</strong> (${pendingTokens} tk) • Feitas: <strong style="color:#4ade80;">${doneCount}</strong>
       </div>
-      <button id="scm-copy-todos-btn" type="button" style="background: linear-gradient(90deg, #00e5ff, #2563eb); border: 0; color: #0f1024; padding: 4px 10px; border-radius: 99px; cursor: pointer; font-size: 10.5px; font-weight: bold;" title="Copiar tarefas pendentes formatadas">📋 Copiar Pendentes</button>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <div style="display:flex; gap:4px;">
+          <button type="button" class="scm-todo-scope-btn" data-scope="session" style="background:${scope === "session" ? "linear-gradient(90deg,#00e5ff,#2563eb)" : "#23264d"}; color:${scope === "session" ? "#0f1024" : "#8b92b8"}; border:0; padding:3px 7px; border-radius:99px; font-size:10px; font-weight:bold; cursor:pointer;">Live</button>
+          <button type="button" class="scm-todo-scope-btn" data-scope="day" style="background:${scope === "day" ? "linear-gradient(90deg,#ff2a6d,#ff7b00)" : "#23264d"}; color:${scope === "day" ? "#fff" : "#8b92b8"}; border:0; padding:3px 7px; border-radius:99px; font-size:10px; font-weight:bold; cursor:pointer;">Dia</button>
+        </div>
+        <button id="scm-copy-todos-btn" type="button" style="background: linear-gradient(90deg, #00e5ff, #2563eb); border: 0; color: #0f1024; padding: 4px 10px; border-radius: 99px; cursor: pointer; font-size: 10.5px; font-weight: bold;" title="Copiar tarefas pendentes formatadas">📋 Copiar Pendentes</button>
+      </div>
     </div>
     <div class="scroll scm-todo-scroll" style="border:0; border-radius:0 0 8px 8px; margin-top:0; background:rgba(24,26,54,0.72); box-shadow:none;"><table><thead><tr><th>Meta / Descrição</th><th>Preço</th><th>Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
   `;

@@ -909,6 +909,10 @@ test("renders period totals and weekday summaries", () => {
     chartBars: [
       { label: "18/11", value: 120, tooltip: "18/11: 120 tk" },
       { label: "19/11", value: 330, tooltip: "19/11: 330 tk" },
+      ...Array.from({ length: 9 }, (_, index) => ({
+        label: `Dia ${index + 3}`,
+        value: 20 + index,
+      })),
     ],
     hourlyBars: [
       { label: "14h", value: 30 },
@@ -933,7 +937,13 @@ test("renders period totals and weekday summaries", () => {
     ],
     tokensUsersPeakHourBars: [{ label: "14h", value: 9, tooltip: "14h: pico de 9 usuários com tokens" }],
     bruteDurationDayBars: [{ label: "18/11", value: 90, tooltip: "18/11: 01:30:00 brutos" }],
-    durationDayBars: [{ label: "18/11", value: 60, tooltip: "18/11: 01:00:00 líquidos" }],
+    durationDayBars: [
+      { label: "18/11", value: 60, tooltip: "18/11: 01:00:00 líquidos" },
+      ...Array.from({ length: 10 }, (_, index) => ({
+        label: `Dia ${index + 2}`,
+        value: 30 + index,
+      })),
+    ],
     dailyPaceBars: [{ label: "18/11", value: 120, tooltip: "18/11: 120 tk/h" }],
     hourlyPaceBars: [{ label: "14h", value: 180, tooltip: "14h: 180 tk/h" }],
     weekdayPaceBars: [
@@ -1128,6 +1138,11 @@ test("renders period totals and weekday summaries", () => {
     assert.match(svg, /<rect[^>]*fill="url\(#scm-bargrad-/);
     assert.doesNotMatch(svg, /<path /);
   }
+  const earningsByDateSvg = getChartSvg("Ganhos por data");
+  assert.match(earningsByDateSvg, /viewBox="0 0 \d+ 220"/);
+  assert.match(earningsByDateSvg, />120<\/text>/);
+  assert.match(earningsByDateSvg, />330<\/text>/);
+  assert.match(getChartSvg("Tempo líquido de live por dia"), /viewBox="0 0 \d+ 220"/);
   for (const title of [
     "Suspeitas de bots por dia",
     "Silenciados por dia",
@@ -1186,6 +1201,7 @@ test("renders period totals and weekday summaries", () => {
   assert.match(html, /Resultados mais frequentes na roleta/);
   assert.match(html, /TestModel/);
   assert.match(html, /Ganhos por tipo/);
+  assert.ok(html.indexOf("Maior gorjeta por dia") < html.indexOf("Ganhos por tipo"));
   assert.match(html, /2 dias com dados/);
   assert.match(html, /Principais doadores no período/);
   assert.ok(

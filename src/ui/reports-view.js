@@ -2760,6 +2760,7 @@ export function buildPeriodReportHtml(
     unitLabel: "min",
     variant: "violet",
     horizontalScroll: true,
+    scrollableHeight: 220,
   });
   const liveDurationChart = liveSessionCount > 1
     ? buildInteractiveBarsSvg({
@@ -3029,7 +3030,9 @@ export function buildPeriodReportHtml(
           subtitle: `${summary.chartBars.length} intervalo(s)`,
           bars: summary.chartBars,
           variant: "sunset",
+          showAllValueLabels: true,
           horizontalScroll: true,
+          scrollableHeight: 220,
         }),
         weekdayTokenChart,
         dailyPaceChart,
@@ -3044,8 +3047,8 @@ export function buildPeriodReportHtml(
           showAllLabels: true,
         }),
         hourlyAverageChart,
-        buildGainTypeChart(summary.eventSummaryTotals, summary.eventSummaryDays),
         largestTipChart,
+        buildGainTypeChart(summary.eventSummaryTotals, summary.eventSummaryDays),
       ],
     )}
     ${buildReportChartGroup(

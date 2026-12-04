@@ -288,14 +288,17 @@ export function autoAddTodo(text, price, type, user) {
   const userPart = user && user !== "—" ? ` (${user})` : "";
   const fullDesc = `${timePart}${text}${userPart} [${type}]`;
   const priceVal = Number.isFinite(Number(price)) ? Number(price) : 0;
+  const createdAt = Date.now();
 
   state.todos.push({
-    id: Date.now() + Math.random(),
+    id: createdAt + Math.random(),
     fingerprint,
     text: fullDesc,
     price: priceVal,
     done: false,
-    createdAt: Date.now(),
+    createdAt,
+    dateKey: localDateKey(createdAt),
+    sessionId: state.sessionId || "",
   });
 
   const MAX_TODOS = 1000;

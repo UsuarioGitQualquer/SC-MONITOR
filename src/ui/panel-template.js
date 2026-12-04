@@ -228,13 +228,12 @@ export function buildPanelHtml({ headerDate, footerDate, fanClubPrices = {}, sho
           </div>
           <div class="scm-backup-section">
             <strong class="scm-backup-section-title">Exportar</strong>
-            <div class="scm-backup-controls">
-              <label for="scm-backup-export-scope">Escopo
-                <select id="scm-backup-export-scope">
-                  <option value="all">Todos os dados</option>
-                  <option value="model">Uma modelo</option>
-                </select>
-              </label>
+            <div class="scm-backup-controls scm-backup-export-controls">
+              <label for="scm-backup-export-scope">Escopo</label>
+              <select id="scm-backup-export-scope">
+                <option value="all">Todos os dados</option>
+                <option value="model">Uma modelo</option>
+              </select>
               <select id="scm-backup-export-model" aria-label="Modelo para exportar" hidden></select>
               <button type="button" id="scm-export-backup">Exportar backup JSON</button>
             </div>

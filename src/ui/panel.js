@@ -12,7 +12,11 @@ import {
   getUserClassification,
   setUserClassification,
 } from "../core/user-classifications.js";
-import { buildTodoListView, formatPendingTodos } from "./todos/todo-list.js";
+import {
+  buildTodoListView,
+  filterTodosByScope,
+  formatPendingTodos,
+} from "./todos/todo-list.js";
 import {
   buildModerationLogRows,
   buildModerationTagsHtml,
@@ -85,6 +89,7 @@ const eventsController = createPanelEventsController({
   localDateKey,
   buildGainTypeChart,
   buildTopDonorsChart,
+  onScopeChange: () => renderTodoList(),
 });
 
 const reportController = createPanelReportController({
@@ -377,8 +382,14 @@ export function renderTodoList() {
   const container = panel.querySelector("#scm-todo-container");
   if (!container) return;
 
-  const todos = Array.isArray(state.todos) ? state.todos : [];
-  const todoView = buildTodoListView(todos);
+  const allTodos = Array.isArray(state.todos) ? state.todos : [];
+  const scope = eventsController.getScope();
+  const todos = filterTodosByScope(allTodos, scope, {
+    dateKey: localDateKey(),
+    sessionId: state.sessionId || "",
+    sessionStartedAtTs: state._sessionStartedAtTs,
+  });
+  const todoView = buildTodoListView(todos, scope);
   const { pendingCount, doneCount, pendingTokens } = todoView;
   const pendingCountBadge = panel.querySelector("#scm-todo-pending-count");
   const todoSectionHeader = panel.querySelector("#scm-todo-section-header");
@@ -426,7 +437,7 @@ export function renderTodoList() {
   if (copyBtn) {
     copyBtn.onclick = (e) => {
       e.stopPropagation();
-      const pendingTodos = (state.todos || []).filter((t) => !t.done);
+      const pendingTodos = todos.filter((todo) => !todo.done);
 
       if (pendingTodos.length === 0) {
         copyBtn.textContent = "Nenhuma pendente!";
@@ -442,6 +453,13 @@ export function renderTodoList() {
       });
     };
   }
+
+  container.querySelectorAll(".scm-todo-scope-btn").forEach((button) => {
+    button.onclick = (e) => {
+      e.stopPropagation();
+      eventsController.setScope(button.getAttribute("data-scope"));
+    };
+  });
 
   container.querySelectorAll(".scm-todo-row").forEach((row) => {
     row.onclick = (e) => {
@@ -2400,6 +2418,33 @@ export function createUI(handlers = {}) {
         align-items: end;
         flex-wrap: wrap;
         gap: 8px;
+      }
+      #scm-panel .scm-backup-export-controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: end;
+        gap: 5px 8px;
+      }
+      #scm-panel .scm-backup-export-controls label {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+      }
+      #scm-panel .scm-backup-export-controls #scm-backup-export-scope {
+        grid-column: 1;
+        grid-row: 2;
+      }
+      #scm-panel .scm-backup-export-controls #scm-backup-export-model {
+        grid-column: 1;
+        grid-row: 3;
+      }
+      #scm-panel .scm-backup-export-controls #scm-export-backup {
+        grid-column: 2;
+        grid-row: 2;
+        min-width: 0;
+      }
+      #scm-panel .scm-backup-export-controls #scm-backup-export-model:not([hidden]) ~ #scm-export-backup {
+        grid-row: 3;
       }
       #scm-panel .scm-backup-import-options {
         align-items: stretch;

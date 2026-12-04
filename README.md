@@ -258,6 +258,8 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
    - O período também oferece mapa de calor dia/hora, linha do tempo de atividade e
      moderação, engajamento por usuário, eficiência da audiência, contribuição por liga
      e histórico combinado de metas e shows.
+  
+     <img width="557" height="817" alt="popup" src="https://github.com/user-attachments/assets/21ed5981-6721-426d-b43a-76cc31b0d6b0" />
      <img width="1794" height="892" alt="pagina relatorio" src="https://github.com/user-attachments/assets/b5c41815-a284-4d27-8cf2-1a4a3a04e03c" />
      
    COMO LER OS GRÁFICOS DOS RELATÓRIOS

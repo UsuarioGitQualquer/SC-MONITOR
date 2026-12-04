@@ -737,6 +737,7 @@ export function buildInteractiveBarsSvg({
   unitLabel = "tk",
   variant = "default",
   showAllLabels = false,
+  showAllValueLabels = false,
   horizontalScroll = false,
   scrollableHeight = 122,
 }) {
@@ -759,7 +760,7 @@ export function buildInteractiveBarsSvg({
   const height = isHorizontallyScrollable ? scrollableHeight : 122;
   const padL = 6;
   const padR = 6;
-  const showValueLabels = bars.length <= 8;
+  const showValueLabels = showAllValueLabels || bars.length <= 8;
   const padT = showValueLabels ? 23 : 14;
   const padB = 20;
   const plotW = width - padL - padR;

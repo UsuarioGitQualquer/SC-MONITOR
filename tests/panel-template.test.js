@@ -41,6 +41,7 @@ test("builds the panel shell with supplied dates and saved prices", () => {
   assert.match(html, /<option value="en">English<\/option>/);
   assert.match(html, />↗ Página de relatório<\/button>/);
   assert.match(html, /id="scm-backup-file"/);
+  assert.match(html, /class="scm-backup-controls scm-backup-export-controls">\s*<label for="scm-backup-export-scope">Escopo<\/label>\s*<select id="scm-backup-export-scope">/);
   assert.match(html, /id="scm-backup-export-scope"/);
   assert.match(html, /id="scm-backup-export-model"/);
   assert.match(html, /id="scm-backup-import-scope"/);

@@ -437,6 +437,72 @@ export function mergeDailyReportBuckets(dailies = []) {
   });
   merged.topUsersSnapshot = Array.from(topUsers.values());
 
+  const presentUsers = new Map();
+  sources.forEach((daily) => {
+    (Array.isArray(daily.presentUsersSnapshot)
+      ? daily.presentUsersSnapshot
+      : Array.isArray(daily.topUsersSnapshot)
+        ? daily.topUsersSnapshot
+        : []).forEach((user) => {
+      const name = String(user?.name || "").trim();
+      if (!name) return;
+      const key = name.toLocaleLowerCase();
+      const previous = presentUsers.get(key);
+      if (!previous) {
+        presentUsers.set(key, { ...user, name });
+        return;
+      }
+      [
+        "visitCount",
+        "totalTimeSpent",
+        "dailyVisitCount",
+        "dailyTimeSpent",
+        "tokens",
+        "tips",
+        "messages",
+      ].forEach((field) => {
+        if (user[field] === undefined || user[field] === null) return;
+        previous[field] = Math.max(Number(previous[field]) || 0, Number(user[field]) || 0);
+      });
+      previous.level = Math.max(Number(previous.level) || 0, Number(user.level) || 0);
+      if (user.league && !previous.league) previous.league = user.league;
+      previous.firstSeenTimestamp = Math.max(
+        Number(previous.firstSeenTimestamp) || 0,
+        Number(user.firstSeenTimestamp) || 0,
+      );
+      previous.lastVisitStartedAt = Math.max(
+        Number(previous.lastVisitStartedAt) || 0,
+        Number(user.lastVisitStartedAt) || 0,
+      );
+      previous.lastVisitEndedAt = Math.max(
+        Number(previous.lastVisitEndedAt) || 0,
+        Number(user.lastVisitEndedAt) || 0,
+      );
+      previous.currentVisitStart = Math.max(
+        Number(previous.currentVisitStart) || 0,
+        Number(user.currentVisitStart) || 0,
+      );
+      previous.isListed = previous.isListed || user.isListed === true;
+      if (user.firstSeenDate && (!previous.firstSeenDate || user.firstSeenDate < previous.firstSeenDate)) {
+        previous.firstSeenDate = user.firstSeenDate;
+      }
+      if (user.lastSeenDate && user.lastSeenDate > (previous.lastSeenDate || "")) {
+        previous.lastSeenDate = user.lastSeenDate;
+      }
+    });
+  });
+  merged.presentUsersSnapshot = Array.from(presentUsers.values())
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt-BR"));
+  merged.leakFlagged = sources.some((daily) => daily?.leakFlagged === true);
+  merged.leakFlaggedAt = sources.reduce(
+    (latest, daily) => Math.max(latest, Number(daily?.leakFlaggedAt) || 0),
+    0,
+  );
+  merged.leakNote = sources
+    .map((daily) => String(daily?.leakNote || "").trim())
+    .filter(Boolean)
+    .slice(-1)[0] || "";
+
   merged.largestTip = sources
     .map((daily) => daily.largestTip)
     .filter(Boolean)
@@ -1580,6 +1646,7 @@ export function buildPeriodReportSummary({
   start,
   end,
   dateKeys = [],
+  allDateKeys = null,
   dailyByDate = {},
   granularity = "day",
 }) {
@@ -1659,6 +1726,29 @@ export function buildPeriodReportSummary({
   const roomKingRows = [];
   const liveSessionRows = [];
   const dayBars = [];
+  const leakFlaggedDays = [];
+  const leakPresenceMap = new Map();
+  const leakUnmarkedDateKeys = (Array.isArray(allDateKeys) ? allDateKeys : dateKeys)
+    .filter((dateKey) => dailyByDate[dateKey]?.leakFlagged !== true);
+  const leakUnmarkedCompleteDateCount = leakUnmarkedDateKeys.filter((dateKey) =>
+    Array.isArray(dailyByDate[dateKey]?.presentUsersSnapshot)).length;
+  const leakUnmarkedPresenceMap = new Map();
+  leakUnmarkedDateKeys.forEach((dateKey) => {
+    const daily = dailyByDate[dateKey] || {};
+    const users = Array.isArray(daily.presentUsersSnapshot)
+      ? daily.presentUsersSnapshot
+      : Array.isArray(daily.topUsersSnapshot)
+        ? daily.topUsersSnapshot
+        : [];
+    users.forEach((user) => {
+      const name = String(user?.name || "").trim();
+      if (!name) return;
+      const key = name.toLocaleLowerCase();
+      const presentDates = leakUnmarkedPresenceMap.get(key) || [];
+      if (!presentDates.includes(dateKey)) presentDates.push(dateKey);
+      leakUnmarkedPresenceMap.set(key, presentDates);
+    });
+  });
   const durationDayBars = [];
   const bruteDurationDayBars = [];
   const dailyPaceBars = [];
@@ -1711,6 +1801,96 @@ export function buildPeriodReportSummary({
     showStats.exclusive.exclusiveShows.push(
       ...dailyShowStats.exclusive.exclusiveShows.map((show) => copyShowWithParticipants(show, dateKey)),
     );
+    if (daily.leakFlagged === true) {
+      leakFlaggedDays.push({
+        dateKey,
+        label: shortDate,
+        flaggedAt: Math.max(0, Number(daily.leakFlaggedAt) || 0),
+        note: String(daily.leakNote || "").slice(0, 2000),
+      });
+      (Array.isArray(daily.presentUsersSnapshot)
+        ? daily.presentUsersSnapshot
+        : Array.isArray(daily.topUsersSnapshot)
+          ? daily.topUsersSnapshot
+          : []).forEach((user) => {
+        const name = String(user?.name || "").trim();
+        if (!name) return;
+        const key = name.toLocaleLowerCase();
+        const previous = leakPresenceMap.get(key);
+        if (!previous) {
+          const dailyVisitCount = Number.isFinite(Number(user.dailyVisitCount))
+            ? Math.max(0, Number(user.dailyVisitCount))
+            : null;
+          const dailyTimeSpent = Number.isFinite(Number(user.dailyTimeSpent))
+            ? Math.max(0, Number(user.dailyTimeSpent))
+            : null;
+          leakPresenceMap.set(key, {
+            name,
+            markedDays: [dateKey],
+            tokens: Math.max(0, Number(user.tokens) || 0),
+            tips: Math.max(0, Number(user.tips) || 0),
+            messages: Math.max(0, Number(user.messages) || 0),
+            totalTimeSpent: Math.max(0, Number(user.totalTimeSpent) || 0),
+            visitCount: Math.max(1, Number(user.visitCount) || 1),
+            league: String(user.league || ""),
+            level: Math.max(0, Number(user.level) || 0),
+            lastVisitStartedAt: Math.max(0, Number(user.lastVisitStartedAt) || 0),
+            lastVisitEndedAt: Math.max(0, Number(user.lastVisitEndedAt) || 0),
+            isListed: user.isListed === true,
+            markedDayVisitCount: dailyVisitCount || 0,
+            markedDayTimeSpent: dailyTimeSpent || 0,
+            visitCountDaysRecorded: dailyVisitCount === null ? 0 : 1,
+            timeDaysRecorded: dailyTimeSpent === null ? 0 : 1,
+            unmarkedDays: leakUnmarkedPresenceMap.get(key) || [],
+            hasUnmarkedDays: leakUnmarkedDateKeys.length > 0,
+            unmarkedDayCount: leakUnmarkedDateKeys.length,
+            unmarkedDaysWithCompletePresence: leakUnmarkedCompleteDateCount,
+          });
+          return;
+        }
+        if (!previous.markedDays.includes(dateKey)) previous.markedDays.push(dateKey);
+        const dailyVisitCount = Number.isFinite(Number(user.dailyVisitCount))
+          ? Math.max(0, Number(user.dailyVisitCount))
+          : null;
+        const dailyTimeSpent = Number.isFinite(Number(user.dailyTimeSpent))
+          ? Math.max(0, Number(user.dailyTimeSpent))
+          : null;
+        if (dailyVisitCount !== null) {
+          previous.markedDayVisitCount += dailyVisitCount;
+          previous.visitCountDaysRecorded += 1;
+        }
+        if (dailyTimeSpent !== null) {
+          previous.markedDayTimeSpent += dailyTimeSpent;
+          previous.timeDaysRecorded += 1;
+        }
+        previous.unmarkedDays = leakUnmarkedPresenceMap.get(key) || [];
+        previous.hasUnmarkedDays = leakUnmarkedDateKeys.length > 0;
+        previous.unmarkedDayCount = leakUnmarkedDateKeys.length;
+        previous.unmarkedDaysWithCompletePresence = leakUnmarkedCompleteDateCount;
+        previous.tokens = Math.max(previous.tokens, Math.max(0, Number(user.tokens) || 0));
+        previous.tips = Math.max(previous.tips, Math.max(0, Number(user.tips) || 0));
+        previous.messages = Math.max(previous.messages, Math.max(0, Number(user.messages) || 0));
+        previous.visitCount = Math.max(
+          previous.visitCount,
+          Math.max(1, Number(user.visitCount) || 1),
+        );
+        previous.level = Math.max(previous.level, Math.max(0, Number(user.level) || 0));
+        if (!previous.league && user.league) previous.league = String(user.league);
+        previous.lastVisitStartedAt = Math.max(
+          previous.lastVisitStartedAt,
+          Math.max(0, Number(user.lastVisitStartedAt) || 0),
+        );
+        previous.lastVisitEndedAt = Math.max(
+          previous.lastVisitEndedAt,
+          Math.max(0, Number(user.lastVisitEndedAt) || 0),
+        );
+        previous.isListed = previous.isListed || user.isListed === true;
+        previous.totalTimeSpent = Math.max(
+          previous.totalTimeSpent,
+          Math.max(0, Number(user.totalTimeSpent) || 0),
+        );
+      });
+    }
     const minuteBuckets = Object.values(daily.minuteBuckets || {});
     const tokensUsersDailyTotals = minuteBuckets.reduce((totals, minute) => {
       totals.sum += Math.max(0, Number(minute?.tokensUsersSum) || 0);
@@ -2511,6 +2691,11 @@ export function buildPeriodReportSummary({
     largestTipBars: groupPeriodMaxMetricBars(largestTipBars, granularity),
     maxPeak,
     dayBars,
+    leakFlaggedDays,
+    leakPresenceUsers: Array.from(leakPresenceMap.values())
+      .sort((a, b) => b.markedDays.length - a.markedDays.length ||
+        b.messages - a.messages ||
+        a.name.localeCompare(b.name, "pt-BR")),
     durationDayBars: groupPeriodMetricBars(durationDayBars, granularity, "minutos"),
     bruteDurationDayBars: groupPeriodMetricBars(bruteDurationDayBars, granularity, "minutos"),
     weekdayStats,

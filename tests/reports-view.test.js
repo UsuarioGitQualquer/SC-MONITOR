@@ -206,6 +206,59 @@ test("can keep safety details out of panel metrics while retaining them by defau
   assert.doesNotMatch(panelHtml, /Moderação/);
 });
 
+test("renders rich leak-day presence details across the full card", () => {
+  const html = buildDailyReportHtml({
+    report: {
+      modelId: "model-a",
+      modelName: "modelo",
+      dateBr: "20/11/2026",
+      dateKey: "2026-11-20",
+      userClassifications: {
+        "user:ana": { username: "Ana", classification: "blacklist" },
+      },
+      totalTokens: 0,
+      peakViewers: 0,
+      avgViewers: 0,
+      netSeconds: 0,
+      bruteSeconds: 0,
+      liveSessions: [],
+    },
+    daily: {
+      leakFlagged: true,
+      leakNote: "Conferir <script>alert(1)</script>",
+      presentUsersSnapshot: [{
+        name: "Ana",
+        tokens: 30,
+        tips: 2,
+        messages: 5,
+        visitCount: 3,
+        totalTimeSpent: 3660,
+        dailyVisitCount: 3,
+        dailyTimeSpent: 3660,
+        league: "Prata",
+        level: 14,
+        lastVisitStartedAt: Date.parse("2026-11-20T21:00:00-03:00"),
+        lastVisitEndedAt: Date.parse("2026-11-20T22:00:00-03:00"),
+        isListed: false,
+      }],
+    },
+  });
+
+  assert.match(html, /report-card--leak/);
+  assert.match(html, /report-card--leak-marked/);
+  assert.match(html, /data-leak-note maxlength="2000"/);
+  assert.match(html, /Conferir &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
+  assert.match(html, /Usuário<\/th><th>Classificação<\/th>/);
+  assert.match(html, /Blacklist/);
+  assert.match(html, /Prata · Nv\. 14/);
+  assert.match(html, /21:00/);
+  assert.match(html, /22:00/);
+  assert.match(html, /01:01:00/);
+  assert.match(html, /3x/);
+  assert.match(html, /30 tk/);
+});
+
 test("renders daily report details and escapes user content", () => {
   const html = buildDailyReportHtml({
     report: {
@@ -520,6 +573,10 @@ test("renders daily report details and escapes user content", () => {
   assert.match(
     html,
     /<div class="daily-highlight-grid">\s*<section class="report-card report-card--tip">[\s\S]*?<\/section>\s*<section class="report-card report-card--king">/,
+  );
+  assert.ok(
+    html.indexOf("<h2>Rei da sala neste dia</h2") <
+      html.indexOf("<h2>Dia marcado por vazamento</h2"),
   );
   assert.match(html, /&lt;Doador&gt;.*120 tk.*Roleta/);
 });
@@ -1093,6 +1150,32 @@ test("renders period totals and weekday summaries", () => {
       hourlyBars: [{ label: "14h", value: 50 }],
       bestLiveByPace: { tokensPerHour: 100 },
     },
+  });
+
+  test("shows whether users in incident days were present on a non-incident day", () => {
+    const summary = buildPeriodReportSummary({
+      modelId: "model-a",
+      start: "2026-12-03",
+      end: "2026-12-04",
+      dateKeys: ["2026-12-04"],
+      allDateKeys: ["2026-12-03", "2026-12-04"],
+      dailyByDate: {
+        "2026-12-03": {
+          leakFlagged: false,
+          presentUsersSnapshot: [{ name: "Ana" }],
+        },
+        "2026-12-04": {
+          leakFlagged: true,
+          presentUsersSnapshot: [{ name: "Ana" }, { name: "Bia" }],
+        },
+      },
+    });
+    const html = buildPeriodReportHtml(summary);
+
+    assert.match(html, /Usuários presentes em dias com incidente/);
+    assert.match(html, /Esteve em dia sem incidente\?/);
+    assert.match(html, /Sim — 03\/12\/2026/);
+    assert.match(html, />Não</);
   });
 
   assert.match(html, /450 tk/);

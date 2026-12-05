@@ -21,6 +21,58 @@ import {
   mergeDailyReportBuckets,
 } from "../src/ui/report-data.js";
 
+test("collects users present only in marked leak days", () => {
+  const dateKeys = ["2026-12-04", "2026-12-05"];
+  const allDateKeys = ["2026-12-03", ...dateKeys];
+  const dailyByDate = {
+    "2026-12-03": {
+      leakFlagged: false,
+      presentUsersSnapshot: [{ name: "Ana" }],
+    },
+    "2026-12-04": {
+      leakFlagged: true,
+      leakNote: "Conferir registro",
+      presentUsersSnapshot: [
+        { name: "Ana", tokens: 30, messages: 4, totalTimeSpent: 300, visitCount: 2, dailyTimeSpent: 240, dailyVisitCount: 2, league: "Prata", level: 12, isListed: true },
+        { name: "Bia", tokens: 10, messages: 2, totalTimeSpent: 100, visitCount: 1, dailyTimeSpent: 100, dailyVisitCount: 1, league: "Ouro", level: 20, isListed: false },
+      ],
+    },
+    "2026-12-05": {
+      leakFlagged: true,
+      presentUsersSnapshot: [
+        { name: "Ana", tokens: 25, messages: 8, totalTimeSpent: 500, dailyTimeSpent: 500, dailyVisitCount: 1 },
+        { name: "Caio", tokens: 5, messages: 1, totalTimeSpent: 50 },
+      ],
+    },
+  };
+
+  const summary = buildPeriodReportSummary({
+    modelId: "test-model",
+    modelEntries: [],
+    start: dateKeys[0],
+    end: dateKeys[1],
+    dateKeys,
+    allDateKeys,
+    dailyByDate,
+    granularity: "day",
+  });
+
+  assert.equal(summary.leakFlaggedDays.length, 2);
+  assert.equal(summary.leakFlaggedDays[0].note, "Conferir registro");
+  assert.equal(summary.leakPresenceUsers[0].name, "Ana");
+  assert.equal(summary.leakPresenceUsers[0].league, "Prata");
+  assert.equal(summary.leakPresenceUsers[0].visitCount, 2);
+  assert.equal(summary.leakPresenceUsers[0].markedDayVisitCount, 3);
+  assert.equal(summary.leakPresenceUsers[0].markedDayTimeSpent, 740);
+  assert.deepEqual(summary.leakPresenceUsers[0].unmarkedDays, ["2026-12-03"]);
+  assert.deepEqual(summary.leakPresenceUsers[1].unmarkedDays, []);
+  assert.equal(summary.leakPresenceUsers[1].unmarkedDaysWithCompletePresence, 1);
+  assert.equal(summary.leakPresenceUsers[1].unmarkedDayCount, 1);
+  assert.deepEqual(summary.leakPresenceUsers[0].markedDays, dateKeys);
+  assert.equal(summary.leakPresenceUsers[1].name, "Bia");
+  assert.equal(summary.leakPresenceUsers[2].name, "Caio");
+});
+
 test("counts unique daily show starts by type, excluding minutes, ends, and ticket purchases", () => {
   const daily = {
     capturedEvents: [

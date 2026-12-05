@@ -293,6 +293,15 @@ export function saveToGlobalHistory(onComplete, targetDayKey = null) {
     });
 }
 
+function secondsWithinDay(startTimestamp, endTimestamp, dateKey) {
+  const start = Number(startTimestamp) || 0;
+  const end = Number(endTimestamp) || 0;
+  if (!start || !end || localDateKey(end) !== dateKey) return 0;
+  const dayStart = Date.parse(`${dateKey}T00:00:00-03:00`);
+  if (!Number.isFinite(dayStart)) return 0;
+  return Math.max(0, Math.floor((end - Math.max(start, dayStart)) / 1000));
+}
+
 let dailyStatsQueue = Promise.resolve();
 
 export function saveDailyStats(
@@ -826,6 +835,20 @@ export function saveDailyStats(
             }
           });
         }
+        if (existingBucket.leakFlagged === true) {
+          daily.leakFlagged = true;
+          daily.leakFlaggedAt = Math.max(
+            Number(daily.leakFlaggedAt) || 0,
+            Number(existingBucket.leakFlaggedAt) || 0,
+          );
+          if (!String(daily.leakNote || "").trim()) {
+            daily.leakNote = String(existingBucket.leakNote || "").slice(0, 2000);
+          }
+        } else if (daily.leakFlagged !== true) {
+          daily.leakFlagged = false;
+          daily.leakFlaggedAt = 0;
+          daily.leakNote = String(existingBucket.leakNote || daily.leakNote || "").slice(0, 2000);
+        }
         daily.topUsersSnapshot = Object.values(source.users || {})
           .filter((user) => user && String(user.name || "").trim())
           .sort((a, b) =>
@@ -841,6 +864,7 @@ export function saveDailyStats(
             tips: Number(user.tips) || 0,
             messages: Number(user.messages) || 0,
             league: String(user.league || ""),
+            level: Number(user.level) || 0,
             totalTimeSpent: Math.max(0, Number(user.totalTimeSpent) || 0) +
               (user.isListed
                 ? Math.max(0, Math.floor((Date.now() - (Number(user._currentVisitStart) || Date.now())) / 1000))
@@ -848,7 +872,152 @@ export function saveDailyStats(
             visitCount: Math.max(1, Number(user.visitCount) || 1),
             firstSeenDate: String(user.firstSeenDate || ""),
             lastSeenDate: String(user.lastSeenDate || todayDate),
+            firstSeenTimestamp: Number(user._firstSeenTimestamp) || 0,
+            lastVisitStartedAt: Number(user._lastVisitStartedAt || user._currentVisitStart) || 0,
+            lastVisitEndedAt: Number(user._lastVisitEndedAt) || 0,
+            currentVisitStart: user.isListed
+              ? Number(user._currentVisitStart) || 0
+              : 0,
+            currentVisitDuration: Math.max(
+              0,
+              Number(user._currentVisitDuration) || 0,
+            ),
+            isListed: Boolean(user.isListed),
           }));
+        const presentUsersMap = new Map(
+          [
+            ...(Array.isArray(existingBucket.presentUsersSnapshot)
+              ? existingBucket.presentUsersSnapshot
+              : []),
+            ...(Array.isArray(daily.presentUsersSnapshot)
+              ? daily.presentUsersSnapshot
+              : []),
+          ].map((user) => [
+            String(user?.name || "").trim().toLocaleLowerCase(),
+            { ...user, name: String(user?.name || "").trim() },
+          ]).filter(([key]) => Boolean(key)),
+        );
+        Object.values(source.users || {}).forEach((user) => {
+          if (!user?.name) return;
+          const name = String(user.name).trim();
+          if (!name) return;
+          const lastSeenDate = String(user.lastSeenDate || "");
+          const firstSeenDate = String(user.firstSeenDate || "");
+          const timestampSeenToday =
+            Number(user._firstSeenTimestamp) > 0 &&
+            localDateKey(Number(user._firstSeenTimestamp)) === todayDate;
+          if (
+            !user.isListed &&
+            lastSeenDate !== todayDate &&
+            firstSeenDate !== todayDate &&
+            !timestampSeenToday
+          ) return;
+          const key = name.toLocaleLowerCase();
+          const previous = presentUsersMap.get(key);
+          const currentVisitCount = Math.max(1, Number(user.visitCount) || 1);
+          const currentTotalTimeSpent = Math.max(0, Number(user.totalTimeSpent) || 0);
+          const visitStartedAt = Number(user._currentVisitStart || user._lastVisitStartedAt) || 0;
+          const visitEndedAt = Number(user._lastVisitEndedAt) || 0;
+          const visitStartedToday = visitStartedAt > 0 &&
+            localDateKey(visitStartedAt) === todayDate;
+          const visitEndedToday = visitEndedAt > 0 &&
+            localDateKey(visitEndedAt) === todayDate;
+          const hasDailyTracking = previous?.sourceVisitCount !== undefined &&
+            previous?.sourceTotalTimeSpent !== undefined;
+          let dailyVisitCount;
+          let dailyTimeSpent;
+          if (hasDailyTracking) {
+            dailyVisitCount = Math.max(0, Number(previous.dailyVisitCount) || 0) +
+              Math.max(
+                0,
+                currentVisitCount - (Number(previous.sourceVisitCount) || 0),
+              );
+            const timeDelta = Math.max(
+              0,
+              currentTotalTimeSpent - (Number(previous.sourceTotalTimeSpent) || 0),
+            );
+            const dailyTimeDelta = visitEndedToday
+              ? visitStartedToday
+                ? timeDelta
+                : Math.min(
+                  timeDelta,
+                  secondsWithinDay(visitStartedAt, visitEndedAt, todayDate),
+                )
+              : 0;
+            dailyTimeSpent = Math.max(0, Number(previous.dailyTimeSpent) || 0) +
+              dailyTimeDelta;
+          } else {
+            dailyVisitCount = firstSeenDate === todayDate
+              ? currentVisitCount
+              : visitStartedToday ? 1 : 0;
+            dailyTimeSpent = firstSeenDate === todayDate
+              ? currentTotalTimeSpent
+              : secondsWithinDay(visitStartedAt, visitEndedAt, todayDate);
+          }
+          presentUsersMap.set(key, {
+            ...(previous || {}),
+            name,
+            league: String(user.league || previous?.league || ""),
+            level: Math.max(
+              Number(previous?.level) || 0,
+              Number(user.level) || 0,
+            ),
+            tokens: Math.max(
+              Number(previous?.tokens) || 0,
+              Number(user.tokens) || 0,
+            ),
+            tips: Math.max(
+              Number(previous?.tips) || 0,
+              Number(user.tips) || 0,
+            ),
+            messages: Math.max(
+              Number(previous?.messages) || 0,
+              Number(user.messages) || 0,
+            ),
+            firstSeenDate: firstSeenDate || String(previous?.firstSeenDate || ""),
+            lastSeenDate: lastSeenDate || todayDate,
+            firstSeenTimestamp: Math.max(
+              Number(previous?.firstSeenTimestamp) || 0,
+              Number(user._firstSeenTimestamp) || 0,
+            ),
+            lastVisitStartedAt: Math.max(
+              Number(previous?.lastVisitStartedAt) || 0,
+              Number(user._lastVisitStartedAt || user._currentVisitStart) || 0,
+            ),
+            lastVisitEndedAt: Math.max(
+              Number(previous?.lastVisitEndedAt) || 0,
+              Number(user._lastVisitEndedAt) || 0,
+            ),
+            currentVisitStart: user.isListed
+              ? Number(user._currentVisitStart) || 0
+              : 0,
+            currentVisitDuration: Math.max(
+              Number(previous?.currentVisitDuration) || 0,
+              Number(user._currentVisitDuration) || 0,
+            ),
+            isListed: Boolean(user.isListed),
+            visitCount: Math.max(
+              Number(previous?.visitCount) || 0,
+              Number(user.visitCount) || 1,
+            ),
+            totalTimeSpent: Math.max(
+              Number(previous?.totalTimeSpent) || 0,
+              currentTotalTimeSpent,
+            ),
+            dailyVisitCount,
+            dailyTimeSpent,
+            sourceVisitCount: Math.max(
+              Number(previous?.sourceVisitCount) || 0,
+              currentVisitCount,
+            ),
+            sourceTotalTimeSpent: Math.max(
+              Number(previous?.sourceTotalTimeSpent) || 0,
+              currentTotalTimeSpent,
+            ),
+          });
+        });
+        daily.presentUsersSnapshot = Array.from(presentUsersMap.values())
+          .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
         daily.leagueUserTotals = {};
         Object.values(source.users || {}).forEach((user) => {
           if (!user?.name) return;

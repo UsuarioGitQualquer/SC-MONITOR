@@ -337,7 +337,6 @@ export function startOrTouchLiveSegment(dayKey = localDateKey(), nowTs = Date.no
       endedAt: formatTimeSp(nowTs),
       durationSeconds: 0,
       tokens: 0,
-      tokensStartBaseline: currentGlobalTokens,
       peakViewers: Number(state.currentViewers) || 0,
       viewerSum: 0,
       viewerSamples: 0,

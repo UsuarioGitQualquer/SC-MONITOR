@@ -313,6 +313,7 @@ export function autoAddTodo(text, price, type, user) {
 
 export function parseGoal() {
   const goalsMap = new Map();
+  const parseTimestamp = Date.now();
 
   if (state.goals && Array.isArray(state.goals)) {
     state.goals.forEach((g) => {
@@ -324,6 +325,10 @@ export function parseGoal() {
           progress: g.progress !== undefined && g.progress !== null
             ? Math.max(0, Number(g.progress) || 0)
             : null,
+          timestamp: Math.max(
+            0,
+            Number(g.timestamp ?? g.updatedAt) || 0,
+          ) || parseTimestamp,
         });
       }
     });
@@ -400,9 +405,14 @@ export function parseGoal() {
           description: desc,
           amounts: [],
           status: isReached ? "Completa" : "Interrompida",
+          timestamp: parseTimestamp,
         });
       } else if (isReached) {
-        goalsMap.get(desc).status = "Completa";
+        const goalData = goalsMap.get(desc);
+        if (goalData.status !== "Completa") {
+          goalData.status = "Completa";
+          goalData.timestamp = parseTimestamp;
+        }
       }
 
       const goalData = goalsMap.get(desc);
@@ -425,6 +435,7 @@ export function parseGoal() {
         description: cleanHeaderDesc,
         amounts: [amount],
         status: "Pendente",
+        timestamp: parseTimestamp,
       });
     }
   }
@@ -442,6 +453,9 @@ export function parseGoal() {
 
     if (isCurrentActive) {
       if (finalStatus !== "Completa") {
+        if (finalStatus !== "Pendente") {
+          g.timestamp = parseTimestamp;
+        }
         finalStatus = "Pendente";
         if (tooltipTotal !== null && tooltipTotal > 0) {
           totalAmount = tooltipTotal;
@@ -449,6 +463,7 @@ export function parseGoal() {
       }
     } else if (finalStatus === "Pendente") {
       finalStatus = "Interrompida";
+      g.timestamp = parseTimestamp;
     }
 
     parsedGoals.push({
@@ -460,7 +475,8 @@ export function parseGoal() {
           : null,
       description: g.description,
       status: finalStatus,
-      updatedAt: Date.now(),
+      timestamp: Math.max(0, Number(g.timestamp) || 0),
+      updatedAt: Math.max(0, Number(g.timestamp) || 0),
     });
   });
 

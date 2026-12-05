@@ -71,6 +71,7 @@ const elements = {
   periodStart: document.getElementById("period-start"),
   periodEnd: document.getElementById("period-end"),
   periodGranularity: document.getElementById("period-granularity"),
+  leakOnly: document.getElementById("period-leak-only"),
   periodComparisonControl: document.getElementById("period-comparison-control"),
   comparePeriods: document.getElementById("compare-periods"),
   periodComparisonDates: document.getElementById("period-comparison-dates"),
@@ -1005,10 +1006,12 @@ async function renderPeriodReport(modelId) {
   }
 
   const modelEntries = entriesForModel(modelId);
-  const dateKeys = listPeriodReportDateKeys(start, end);
-  const comparisonDateKeys = comparePeriods
+  const allDateKeys = listPeriodReportDateKeys(start, end);
+  const allComparisonDateKeys = comparePeriods
     ? listPeriodReportDateKeys(comparisonStart, comparisonEnd)
     : [];
+  let dateKeys = [...allDateKeys];
+  let comparisonDateKeys = [...allComparisonDateKeys];
   const entryForDate = new Map(modelEntries.map((entry) => [entry.dateKey, entry]));
   const comparisonEntries = new Map(
     modelEntries.map((entry) => [entry.dateKey, entry]),
@@ -1042,12 +1045,19 @@ async function renderPeriodReport(modelId) {
     dateKey,
     mergeDailyReportBuckets(keysForDateB(dateKey).map((key) => result[key])),
   ]));
+  if (elements.leakOnly.getAttribute("aria-pressed") === "true") {
+    dateKeys = dateKeys.filter((dateKey) =>
+      dailyByDate[dateKey]?.leakFlagged === true);
+    comparisonDateKeys = comparisonDateKeys.filter((dateKey) =>
+      comparisonDailyByDate[dateKey]?.leakFlagged === true);
+  }
   const summary = buildPeriodReportSummary({
     modelId,
     modelEntries,
     start,
     end,
     dateKeys,
+    allDateKeys,
     dailyByDate,
     granularity: elements.periodGranularity.value,
   });
@@ -1059,6 +1069,7 @@ async function renderPeriodReport(modelId) {
       start: comparisonStart,
       end: comparisonEnd,
       dateKeys: comparisonDateKeys,
+      allDateKeys: allComparisonDateKeys,
       dailyByDate: comparisonDailyByDate,
       granularity: elements.periodGranularity.value,
     })
@@ -1300,6 +1311,83 @@ async function exportDataBackup() {
   } finally {
     elements.exportBackup.disabled = false;
   }
+}
+
+async function setLeakFlagForDay(modelId, dateKey, flagged) {
+  if (!modelId || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+    throw new Error("Modelo ou data inválida.");
+  }
+  const storageKey = `scm:model:${modelId}:daily:${dateKey}`;
+  const snapshotKey = `scm:model:${modelId}`;
+  const stored = await readStorage([storageKey, snapshotKey]);
+  const daily = stored[storageKey] && typeof stored[storageKey] === "object"
+    ? { ...stored[storageKey] }
+    : { modelId, date: dateKey };
+  daily.leakFlagged = Boolean(flagged);
+  daily.leakFlaggedAt = flagged ? Date.now() : 0;
+
+  const snapshot = stored[snapshotKey] && typeof stored[snapshotKey] === "object"
+    ? { ...stored[snapshotKey] }
+    : null;
+  if (snapshot) {
+    const dailyBuckets = snapshot.dailyBuckets &&
+      typeof snapshot.dailyBuckets === "object"
+      ? { ...snapshot.dailyBuckets }
+      : {};
+    const bucket = dailyBuckets[dateKey] &&
+      typeof dailyBuckets[dateKey] === "object"
+      ? { ...dailyBuckets[dateKey] }
+      : {};
+    bucket.leakFlagged = Boolean(flagged);
+    bucket.leakFlaggedAt = daily.leakFlaggedAt;
+    bucket.leakNote = String(daily.leakNote || "").slice(0, 2000);
+    dailyBuckets[dateKey] = bucket;
+    snapshot.dailyBuckets = dailyBuckets;
+  }
+
+  await writeStorage({
+    [storageKey]: daily,
+    ...(snapshot ? { [snapshotKey]: snapshot } : {}),
+  });
+}
+
+async function saveLeakNoteForDay(modelId, dateKey, note) {
+  if (!modelId || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+    throw new Error("Modelo ou data inválida.");
+  }
+  const storageKey = `scm:model:${modelId}:daily:${dateKey}`;
+  const snapshotKey = `scm:model:${modelId}`;
+  const stored = await readStorage([storageKey, snapshotKey]);
+  const daily = stored[storageKey] && typeof stored[storageKey] === "object"
+    ? { ...stored[storageKey] }
+    : null;
+  if (!daily?.leakFlagged) {
+    throw new Error("Marque o dia antes de salvar uma observação.");
+  }
+  const normalizedNote = String(note || "").slice(0, 2000);
+  daily.leakNote = normalizedNote;
+
+  const snapshot = stored[snapshotKey] && typeof stored[snapshotKey] === "object"
+    ? { ...stored[snapshotKey] }
+    : null;
+  if (snapshot) {
+    const dailyBuckets = snapshot.dailyBuckets &&
+      typeof snapshot.dailyBuckets === "object"
+      ? { ...snapshot.dailyBuckets }
+      : {};
+    const bucket = dailyBuckets[dateKey] &&
+      typeof dailyBuckets[dateKey] === "object"
+      ? { ...dailyBuckets[dateKey] }
+      : {};
+    bucket.leakNote = normalizedNote;
+    dailyBuckets[dateKey] = bucket;
+    snapshot.dailyBuckets = dailyBuckets;
+  }
+
+  await writeStorage({
+    [storageKey]: daily,
+    ...(snapshot ? { [snapshotKey]: snapshot } : {}),
+  });
 }
 
 function sendRestoreRequest(data, backupScope, restoreScope) {
@@ -1804,6 +1892,16 @@ elements.timeGranularity.addEventListener("change", () => renderSelectedReport()
 elements.periodStart.addEventListener("change", () => renderSelectedReport().catch(showRenderError));
 elements.periodEnd.addEventListener("change", () => renderSelectedReport().catch(showRenderError));
 elements.periodGranularity.addEventListener("change", () => renderSelectedReport().catch(showRenderError));
+elements.leakOnly.addEventListener("click", () => {
+  const active = elements.leakOnly.getAttribute("aria-pressed") !== "true";
+  elements.leakOnly.setAttribute("aria-pressed", String(active));
+  elements.leakOnly.textContent = active
+    ? "Dias com incidente: ativo"
+    : "Dias com incidente";
+  elements.leakOnly.style.borderColor = active ? "#a5b4fc" : "";
+  elements.leakOnly.style.color = active ? "#dbeafe" : "";
+  renderSelectedReport().catch(showRenderError);
+});
 elements.comparePeriods.addEventListener("change", () => {
   if (elements.comparePeriods.checked) setDefaultComparisonPeriod();
   elements.periodComparisonDates.hidden = !elements.comparePeriods.checked;
@@ -1964,6 +2062,44 @@ elements.workspace.addEventListener("submit", (event) => {
     });
 });
 elements.workspace.addEventListener("click", (event) => {
+  const saveLeakNoteButton = event.target.closest(".report-save-leak-note");
+  if (saveLeakNoteButton) {
+    const modelId = saveLeakNoteButton.dataset.modelId || "";
+    const dateKey = saveLeakNoteButton.dataset.dateKey || "";
+    const noteInput = elements.workspace.querySelector("[data-leak-note]");
+    saveLeakNoteButton.disabled = true;
+    saveLeakNoteForDay(modelId, dateKey, noteInput?.value || "")
+      .then(async () => {
+        setStatus("Observação salva.");
+        await renderSelectedReport();
+      })
+      .catch((error) => {
+        saveLeakNoteButton.disabled = false;
+        setStatus(`Falha ao salvar a observação: ${error.message}`, true);
+      });
+    return;
+  }
+
+  const leakButton = event.target.closest(".report-toggle-leak-day");
+  if (leakButton) {
+    const modelId = leakButton.dataset.modelId || "";
+    const dateKey = leakButton.dataset.dateKey || "";
+    const currentlyFlagged = leakButton.dataset.leakFlagged === "true";
+    leakButton.disabled = true;
+    setLeakFlagForDay(modelId, dateKey, !currentlyFlagged)
+      .then(() => {
+        setStatus(!currentlyFlagged
+          ? "Dia marcado por vazamento."
+          : "Marca de vazamento removida.");
+        return loadAndRender();
+      })
+      .catch((error) => {
+        leakButton.disabled = false;
+        setStatus(`Falha ao atualizar a marcação: ${error.message}`, true);
+      });
+    return;
+  }
+
   const manualEntryButton = event.target.closest(".report-delete-manual-entry");
   if (manualEntryButton) {
     deleteManualEntry(manualEntryButton);

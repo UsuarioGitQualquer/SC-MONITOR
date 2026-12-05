@@ -41,6 +41,23 @@ test("can display every hourly label on a dense chart", () => {
   }
 });
 
+test("uses a taller viewBox for horizontally scrollable duration charts", () => {
+  const bars = Array.from({ length: 11 }, (_, index) => ({
+    label: `${index + 1}/12`,
+    value: index + 1,
+  }));
+  const html = buildInteractiveBarsSvg({
+    title: "Tempo bruto de live por dia",
+    bars,
+    showCumulative: false,
+    unitLabel: "min",
+    horizontalScroll: true,
+    scrollableHeight: 220,
+  });
+
+  assert.match(html, /viewBox="0 0 628 220"/);
+});
+
 test("renders a bounded donut gauge and escapes its labels", () => {
   const html = buildNeonDonutGauge({
     label: "<tokens>",

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "incognito": "spanning",
   "name": "SC Monitor",
-  "version": "5.1.0",
+  "version": "5.2.1",
   "description": "Painel local de audiência, chat, gorjetas, metas, shows e moderação para salas do Stripchat.",
   "permissions": [
     "storage",

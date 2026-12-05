@@ -1,4 +1,4 @@
-SC MONITOR - VERSÃO 5.1.0
+SC MONITOR - VERSÃO 5.2.1
 ========================================================================
 
        Painel Local de Audiência, Chat, Gorjetas, Metas e Moderação
@@ -8,19 +8,31 @@ SC MONITOR - VERSÃO 5.1.0
 
 O SC Monitor é uma extensão para navegadores Chromium que monitora, em tempo
 real, a atividade das salas do Stripchat. Os dados são processados e guardados
-localmente no navegador. A versão 5.1.0 amplia os relatórios e recursos de
-segurança com alertas heurísticos de comportamento atípico, listas manuais de
-usuários e registros de moderação organizados por usuário. Também aprimora a
+localmente no navegador. A versão 5.2.1 aprimora os relatórios de dias com
+incidente, incluindo observações, tempo e visitas específicos de cada dia e a
+identificação de usuários também presentes em dias sem incidente. A versão
+5.2.0 adicionou a marcação investigativa e a lista detalhada de presença.
+Também amplia os relatórios e recursos de segurança com alertas heurísticos de
+comportamento atípico, listas manuais de usuários e registros de moderação
+organizados por usuário. Aprimora a
 visualização conjunta de ganhos e audiência. Mantém a detecção offline da
 versão 5.0.3 e as melhorias analíticas da versão 5.0.
 
 [Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 
 ------------------------------------------------------------------------
-📌 NOVIDADES DA VERSÃO 5.1.0
+📌 NOVIDADES DA VERSÃO 5.2.1
 ------------------------------------------------------------------------
 
 RELATÓRIOS E SEGURANÇA CENTRADOS NO USUÁRIO
+
+   - Nos relatórios, um dia pode ser marcado como associado a um vazamento de
+     vídeo, com um campo de observações. O card destaca o dia e lista os
+     usuários presentes com classificação, liga/nível, entrada, saída, tempo e
+     visitas referentes àquele dia, tokens, gorjetas e mensagens. No relatório
+     por período, o filtro “Dias com incidente” consolida esses usuários e
+     indica se também estiveram presentes em dias sem incidente. A marcação
+     indica presença registrada; não identifica ou acusa autores do vazamento.
 
    - Relatórios por período com dois ou mais dias mostram, em largura total,
      ganhos de tokens e média de espectadores por dia. A linha do tempo de
@@ -129,7 +141,6 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
 
    - 📊 Painel Analítico (Live Ativa): visão em tempo real com picos e
      médias de espectadores, atividade efetiva, tokens e retenção.
-     
      <img width="598" height="525" alt="Analítico" src="https://github.com/user-attachments/assets/1bb461de-f68f-4918-8da2-fac3b45937ef" />
 
    - Retenção Hoje apresenta a quantidade de usuários novos e recorrentes,
@@ -258,8 +269,7 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
    - O período também oferece mapa de calor dia/hora, linha do tempo de atividade e
      moderação, engajamento por usuário, eficiência da audiência, contribuição por liga
      e histórico combinado de metas e shows.
-  
-     <img width="557" height="817" alt="popup" src="https://github.com/user-attachments/assets/21ed5981-6721-426d-b43a-76cc31b0d6b0" />
+     <img width="557" height="817" alt="Popup" src="https://github.com/user-attachments/assets/21ed5981-6721-426d-b43a-76cc31b0d6b0" />
      <img width="1794" height="892" alt="pagina relatorio" src="https://github.com/user-attachments/assets/b5c41815-a284-4d27-8cf2-1a4a3a04e03c" />
      
    COMO LER OS GRÁFICOS DOS RELATÓRIOS
@@ -288,6 +298,10 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      resultados de roleta registrados. Tabelas complementares apresentam lives,
      doadores, suspeitas e usuários silenciados quando há dados. O resumo diário
      também conta os shows iniciados por tipo: ticket, privado, exclusivo e em grupo.
+     O card “Dia marcado por vazamento” pode ser marcado ou desmarcado e mostra
+     uma tabela ampla dos usuários presentes: classificação manual, liga/nível,
+     entrada, saída, tempo em sala, visitas, tokens, gorjetas e mensagens.
+     Quando marcado, o card fica destacado em vermelho, sem atribuir autoria do vazamento.
 
    - No relatório por Live, o gráfico combinado mostra público e ganhos da live
      nos intervalos selecionados. Também há fluxo de tokens e usuários listados,
@@ -299,6 +313,9 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      o período; já “Média de tokens por horário” divide esse total pelos dias
      ativos. Os gráficos de ritmo usam tk/h e consideram o tempo líquido ao vivo.
      “Maior gorjeta” apresenta o maior valor do agrupamento, não a soma das gorjetas.
+     O filtro “Dias com incidente” pode limitar o período aos dias associados
+     a vazamentos; nesse modo, o relatório consolida os usuários presentes nesses
+     dias e informa se também estiveram em dias sem incidente.
 
    - Os gráficos de público incluem pico e média de espectadores por dia, médias
      por horário, além de médias de usuários listados e de usuários com tokens por
@@ -374,7 +391,7 @@ ABAS
      do dia, tempos bruto e líquido, espectadores e configurações de tarifas
      do Fan Club e dos shows. Os valores de shows são estimativas.
      <img width="618" height="190" alt="Geral" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
-     <img width="600" height="337" alt="configuracao" src="https://github.com/user-attachments/assets/adf8e6f1-1e56-4bab-bb77-0806e6cb54a2" />
+     <img width="600" height="337" alt="Configuração" src="https://github.com/user-attachments/assets/adf8e6f1-1e56-4bab-bb77-0806e6cb54a2" />
 
    - 👥 Usuários: apresenta os números de audiência, novos e recorrentes,
      ligas, o gráfico de usuários listados e a lista de usuários com tokens,
@@ -420,7 +437,6 @@ CONTROLES DO PAINEL
 
    - Monitorar / Pausar Monitor: inicia ou encerra manualmente a coleta da
      live atual. Pausar encerra e salva a live; não apaga o histórico diário.
-     
      <img width="681" height="302" alt="Botão Monitorar" src="https://github.com/user-attachments/assets/d0549c14-3bdd-4ff4-8b36-c87e360c39fe" />
 
    - Coleta Automática: enquanto o monitoramento está ativo, alterna entre as
@@ -444,7 +460,6 @@ CONTROLES DO PAINEL
      Ao navegar para outra sala, a coleta da sala acompanhada é encerrada.
      Desmarcar esta opção desativa a automação, mas não pausa um monitoramento
      que já esteja em andamento; use “Pausar Monitor”.
-     
      <img width="686" height="302" alt="Monitorar sala (OFF ⇄ ON)" src="https://github.com/user-attachments/assets/e58a6e9e-b22c-425e-ab01-19a3dadaf26e" />
 
    - Fixar: mantém o painel aberto ao clicar fora dele. Para fechá-lo, use
@@ -467,7 +482,7 @@ CONTROLES DO PAINEL
 
 ```text
 site_monitor/
-├── manifest.json            # Configuração do Manifest V3 da extensão (v5.1.0)
+├── manifest.json            # Configuração do Manifest V3 da extensão (v5.2.1)
 ├── README.md                # Documentação principal do projeto
 ├── README.en.md             # Documentação em inglês
 ├── README.es.md             # Documentação em espanhol

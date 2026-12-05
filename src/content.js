@@ -1465,6 +1465,8 @@
       const visitStart = Number(user._currentVisitStart) || endTs;
       const visitDuration = Math.max(0, Math.floor((endTs - visitStart) / 1000));
       user._currentVisitDuration = visitDuration;
+      user._lastVisitStartedAt = visitStart;
+      user._lastVisitEndedAt = endTs;
       user.totalTimeSpent = (Number(user.totalTimeSpent) || 0) + visitDuration;
       user.isListed = false;
       user._currentVisitStart = null;

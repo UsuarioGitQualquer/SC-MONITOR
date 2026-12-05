@@ -5,10 +5,12 @@ import {
   getGroupShowStatus,
   hasActiveTicketShowTimer,
   isRoomOffline,
+  parseGoal,
   parseRoomKingTokens,
   parseShowParticipantsCount,
   parseUsersWithTokensCount,
 } from "../src/modules/parsers.js";
+import { state } from "../src/core/state.js";
 
 test("parses the king's tip total from hover text in supported languages", () => {
   assert.equal(parseRoomKingTokens("TestModel deu 1.265 tk de gorjeta"), 1265);
@@ -95,6 +97,51 @@ test("detects an active ticket show from its on-screen elapsed timer, not viewer
     false,
   );
   assert.equal(hasActiveTicketShowTimer(null), false);
+});
+
+test("updates goal timestamps only when the goal status changes", () => {
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const previousGoals = state.goals;
+  const previousTodos = state.todos;
+
+  try {
+    globalThis.document = {
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    state.goals = [{
+      description: "Meta D4",
+      amount: 300,
+      status: "Pendente",
+      timestamp: 1764723600000,
+    }];
+    state.todos = [];
+
+    parseGoal();
+
+    assert.equal(state.goals[0].status, "Interrompida");
+    assert.ok(state.goals[0].timestamp >= 1764723600000);
+
+    state.goals = [{
+      description: "Meta D4",
+      amount: 300,
+      status: "Completa",
+      timestamp: 1764723600000,
+    }];
+
+    parseGoal();
+
+    assert.equal(state.goals[0].status, "Completa");
+    assert.equal(state.goals[0].timestamp, 1764723600000);
+  } finally {
+    state.goals = previousGoals;
+    state.todos = previousTodos;
+    if (previousDocument) {
+      Object.defineProperty(globalThis, "document", previousDocument);
+    } else {
+      delete globalThis.document;
+    }
+  }
 });
 
 test("detects offline status labels shown by the room overlay", () => {

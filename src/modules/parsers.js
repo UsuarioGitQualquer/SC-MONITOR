@@ -593,6 +593,7 @@ export function scanUsers() {
         if (!u.isListed) {
           u.visitCount = (u.visitCount || 0) + 1;
           u._currentVisitStart = now;
+          u._lastVisitStartedAt = now;
           u._currentVisitDuration = 0;
           u._visitMessagesStart = Number(u.messages) || 0;
           u._visitTokensStart = Number(u.tokens) || 0;

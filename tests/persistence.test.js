@@ -224,6 +224,46 @@ test("persists behavioral alerts in the daily report bucket", async () => {
   );
 });
 
+test("tracks leak-day visit counts and time separately from lifetime totals", async () => {
+  resetFixture();
+  const firstVisitStart = Date.parse(`${TEST_DAY}T10:00:00-03:00`);
+  const user = {
+    name: "Visitor",
+    firstSeenDate: "2026-11-18",
+    lastSeenDate: TEST_DAY,
+    _firstSeenTimestamp: Date.parse("2026-11-18T10:00:00-03:00"),
+    _lastVisitStartedAt: firstVisitStart,
+    _lastVisitEndedAt: firstVisitStart + 60_000,
+    _currentVisitDuration: 60,
+    visitCount: 2,
+    totalTimeSpent: 60,
+    isListed: false,
+  };
+  state.users = { Visitor: user };
+
+  assert.equal((await save()).ok, true);
+  const dailyKey = `scm:model:test-model:daily:${TEST_DAY}`;
+  let visitor = storage[dailyKey].presentUsersSnapshot[0];
+  assert.equal(visitor.dailyVisitCount, 1);
+  assert.equal(visitor.dailyTimeSpent, 60);
+
+  const secondVisitStart = Date.parse(`${TEST_DAY}T11:00:00-03:00`);
+  Object.assign(user, {
+    _lastVisitStartedAt: secondVisitStart,
+    _lastVisitEndedAt: secondVisitStart + 90_000,
+    _currentVisitDuration: 90,
+    visitCount: 3,
+    totalTimeSpent: 150,
+  });
+  assert.equal((await save()).ok, true);
+
+  visitor = storage[dailyKey].presentUsersSnapshot[0];
+  assert.equal(visitor.visitCount, 3);
+  assert.equal(visitor.totalTimeSpent, 150);
+  assert.equal(visitor.dailyVisitCount, 2);
+  assert.equal(visitor.dailyTimeSpent, 150);
+});
+
 test("persists captured events in the daily bucket without a duplicate top-level list", async () => {
   resetFixture(0);
   const event = {

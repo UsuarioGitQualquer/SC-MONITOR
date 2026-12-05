@@ -1,4 +1,4 @@
-SC MONITOR - VERSIÓN 5.1.0
+SC MONITOR - VERSIÓN 5.2.1
 ========================================================================
 
        Panel local de audiencia, chat, propinas, metas y moderación
@@ -8,19 +8,31 @@ SC MONITOR - VERSIÓN 5.1.0
 
 SC Monitor es una extensión para navegadores Chromium que supervisa en
 tiempo real la actividad de las salas de Stripchat. Los datos se procesan y
-se guardan localmente en el navegador. La versión 5.1.0 amplía los informes y
-las funciones de seguridad con alertas heurísticas de comportamiento atípico,
-listas manuales de usuarios y registros de moderación agrupados por usuario.
-También mejora los gráficos conjuntos de ganancias y audiencia. Mantiene la
+se guardan localmente en el navegador. La versión 5.2.1 mejora los informes
+de días con incidente con observaciones, tiempo y visitas de cada día, e indica
+si los usuarios también estuvieron presentes en días sin incidente. La versión
+5.2.0 incorporó el marcado investigativo y la lista detallada de presencia.
+También amplía los informes y las funciones de seguridad con alertas
+heurísticas de comportamiento atípico, listas manuales de usuarios y registros
+de moderación agrupados por usuario. Mejora los gráficos conjuntos de ganancias
+y audiencia. Mantiene la
 detección sin conexión de la versión 5.0.3 y las funciones analíticas de la 5.0.
 
 [Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 
 ------------------------------------------------------------------------
-📌 NOVEDADES DE LA VERSIÓN 5.1.0
+📌 NOVEDADES DE LA VERSIÓN 5.2.1
 ------------------------------------------------------------------------
 
 INFORMES Y SEGURIDAD CENTRADOS EN EL USUARIO
+
+   - Los informes permiten marcar un día como asociado a un vídeo filtrado y
+     guardar observaciones. La tarjeta lista a los usuarios presentes ese día
+     con clasificación manual, liga/nivel, entradas/salidas, tiempo y visitas
+     de ese día, tokens, propinas y mensajes. El filtro «Días con incidente»
+     consolida esos usuarios e indica si también estuvieron presentes en días
+     sin incidente. La marca indica presencia registrada; no identifica ni acusa
+     al autor.
 
    - Los informes por período de dos o más días muestran las ganancias diarias
      en tokens y el promedio de espectadores en un gráfico de ancho completo.
@@ -128,7 +140,6 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
 
    - 📊 Analítica de sesión activa ofrece en tiempo real los picos y promedios
      de espectadores, la actividad efectiva, los tokens y la retención.
-     
      <img width="598" height="525" alt="Analítica de sesión activa" src="https://github.com/user-attachments/assets/1bb461de-f68f-4918-8da2-fac3b45937ef" />
 
    - Retención de hoy muestra los usuarios nuevos y recurrentes, además del
@@ -142,7 +153,6 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
    - 📅 Resumen diario (hoy) combina todas las transmisiones del día e incluye
      tokens, el pico máximo de espectadores y estadísticas de usuarios y
      ligas.
-     
      <img width="602" height="620" alt="Resumen diario" src="https://github.com/user-attachments/assets/a77bd62f-160d-4736-958f-c276c4ac62e7" />
 
    - El Flujo de tokens permite elegir bloques de 5, 10 o 30 minutos, de
@@ -269,6 +279,7 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      de actividad y moderación, interacción por usuario, eficiencia de la
      audiencia, contribuciones por liga e historial combinado de metas y
      shows.
+     <img width="557" height="817" alt="Popup" src="https://github.com/user-attachments/assets/21ed5981-6721-426d-b43a-76cc31b0d6b0" />
      <img width="1794" height="892" alt="Página de informes" src="https://github.com/user-attachments/assets/b5c41815-a284-4d27-8cf2-1a4a3a04e03c" />
 
    CÓMO LEER LOS GRÁFICOS DE LOS INFORMES
@@ -299,6 +310,11 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      tablas también muestran lives, donantes, usuarios sospechosos y usuarios
      silenciados. El resumen diario también cuenta los shows por tipo: ticket,
      privado, exclusivo y grupal.
+     La tarjeta «Día marcado por filtración» puede marcarse o desmarcarse y
+     muestra una tabla amplia con los usuarios presentes: clasificación manual,
+     liga/nivel, entrada, salida, tiempo en sala, visitas, tokens, propinas y
+     mensajes. Cuando está marcada, la tarjeta se destaca en rojo sin atribuir
+     la autoría del filtrado.
 
    - El gráfico combinado del informe por Sesión muestra la audiencia y las
      ganancias de la live en los intervalos seleccionados. También incluye el
@@ -312,6 +328,9 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      total por los días activos. Los gráficos de ritmo usan tokens por hora
      neta de transmisión (tk/h). «Mayor propina» muestra el valor máximo de
      cada agrupación, no la suma de las propinas.
+     El filtro «Días con incidente» puede limitar el período a días asociados
+     a filtraciones; en ese modo, el informe consolida los usuarios presentes
+     en esos días e indica si también estuvieron presentes en días sin incidente.
 
    - Los gráficos de audiencia incluyen picos y promedios diarios de
      espectadores, promedios por hora y promedios de usuarios listados y de
@@ -394,8 +413,8 @@ PESTAÑAS
    - 📊 General: muestra la sala y el estado del monitoreo, tokens de la
      sesión y del día, tiempo total y neto, espectadores y ajustes de tarifas
      del Fan Club y los shows. Los valores de los shows son estimaciones.
-     <img width="618" height="190" alt="Pestaña General" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />     
-     <img width="600" height="337" alt="configuracao" src="https://github.com/user-attachments/assets/adf8e6f1-1e56-4bab-bb77-0806e6cb54a2" />
+     <img width="618" height="190" alt="Pestaña General" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
+     <img width="600" height="337" alt="Configuración" src="https://github.com/user-attachments/assets/adf8e6f1-1e56-4bab-bb77-0806e6cb54a2" />
 
    - 👥 Usuarios: presenta las cifras de audiencia, usuarios nuevos y
      recurrentes, ligas, el gráfico de usuarios listados y la lista de
@@ -410,14 +429,12 @@ PESTAÑAS
      propinas, menú y metas/shows. Incluye las tareas generadas a partir de
      solicitudes y las metas de la sala; haz clic en una tarea para marcarla
      como completada.
-     
      <img width="640" height="267" alt="Pestaña Eventos" src="https://github.com/user-attachments/assets/4436ddc5-37fa-4f0c-b06d-32d0be339c4d" />
 
    - 🛡️ Moderación: permite registrar palabras y frases prohibidas y consultar
      los mensajes moderados del día actual y los usuarios silenciados. Los
      informes conservan el historial de otros días y los mensajes asociados.
      Se puede eliminar un detalle sin cambiar los totales agregados.
-     
      <img width="637" height="320" alt="Pestaña Moderación" src="https://github.com/user-attachments/assets/d9b90e47-a8c1-40cd-90d4-5213edca53f0" />
 
    - 🗂️ Historial: muestra las salas/modelos y los datos diarios guardados,
@@ -431,7 +448,6 @@ PESTAÑAS
      métricas; el botón "↗ Página del informe" abre la Página de Informes con
      los informes detallados. "Copiar resumen" y "CSV" exportan los datos del informe
      seleccionado.
-     
      <img width="640" height="257" alt="Pestaña Informe" src="https://github.com/user-attachments/assets/a47a90f7-c7d0-4974-b3f4-6badae6a0c96" />
 
 
@@ -440,13 +456,11 @@ CONTROLES DEL PANEL
    - Idioma: elige Português (Brasil), Español o English en el encabezado del
      panel o en la página de informes. La preferencia se aplica a las
      interfaces abiertas.
-     
      <img width="640" height="258" alt="Selector de idioma" src="https://github.com/user-attachments/assets/d9a3bc93-32a7-4638-b9c6-852adee1d358" />
 
    - Monitorear / Pausar monitor: inicia o termina manualmente la recolección
      de la sesión actual. Al pausar, la sesión termina y se guarda; el
      historial diario no se borra.
-     
      <img width="681" height="302" alt="Botón de monitoreo" src="https://github.com/user-attachments/assets/d0549c14-3bdd-4ff4-8b36-c87e360c39fe" />
 
    - Recolección automática: mientras el monitoreo está activo, alterna entre
@@ -471,7 +485,6 @@ CONTROLES DEL PANEL
      termina la recolección de la sala monitoreada. Desactivar esta opción
      deshabilita la automatización, pero no pausa un monitoreo que ya esté en
      curso; usa "Pausar monitor".
-     
      <img width="686" height="302" alt="Control de monitoreo de sala" src="https://github.com/user-attachments/assets/e58a6e9e-b22c-425e-ab01-19a3dadaf26e" />
 
    - Fijar: mantiene el panel abierto al hacer clic fuera de él. Para cerrarlo,
@@ -480,7 +493,6 @@ CONTROLES DEL PANEL
 
    - Mover y cambiar tamaño: arrastra el panel desde el encabezado o la barra
      inferior. Ajusta el tamaño arrastrando cualquiera de las cuatro esquinas.
-     
      <img width="652" height="877" alt="Mover y cambiar tamaño del panel" src="https://github.com/user-attachments/assets/98d74c52-8493-4d01-92a9-b40582ccebd8" />
 
    - Actualizar: solicita una nueva lectura de los datos disponibles en la
@@ -496,7 +508,7 @@ CONTROLES DEL PANEL
 ```text
 site_monitor/
 
-├── manifest.json            # Configuración de la extensión Chromium Manifest V3 (v5.1.0)
+├── manifest.json            # Configuración de la extensión Chromium Manifest V3 (v5.2.1)
 ├── README.md                # Documentación principal del proyecto
 ├── README.en.md             # Documentación en inglés
 ├── README.es.md             # Documentación en español

@@ -2744,6 +2744,7 @@ export function buildPeriodReportHtml(
     unitLabel: "min",
     variant: "amber",
     horizontalScroll: true,
+    scrollableHeight: 220,
   });
   const durationDayChart = buildInteractiveBarsSvg({
     title: summary.isWeekly

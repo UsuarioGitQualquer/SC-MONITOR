@@ -88,3 +88,36 @@ test("migrates an overnight live segment to the current day's token baseline", (
     Object.assign(state, previousState);
   }
 });
+
+test("uses the current session baseline when creating a live segment", () => {
+  const previousState = {
+    dailyBuckets: state.dailyBuckets,
+    sessionId: state.sessionId,
+    totalTokens: state.totalTokens,
+    _sessionStartedAtTs: state._sessionStartedAtTs,
+    _sessionTokensStart: state._sessionTokensStart,
+    dailyTokenBaseline: state.dailyTokenBaseline,
+  };
+  const dateKey = localDateKey();
+  const nowTs = Date.now();
+
+  try {
+    state.dailyBuckets = {
+      [dateKey]: createEmptyDailyBucket(dateKey, 8044),
+    };
+    state.sessionId = "current-live";
+    state.totalTokens = 8003;
+    state._sessionStartedAtTs = nowTs - 1000;
+    state._sessionTokensStart = 9248;
+    state.dailyTokenBaseline = 8044;
+
+    const segment = startOrTouchLiveSegment(dateKey, nowTs);
+
+    assert.equal(segment.tokensStartBaseline, 9248);
+    assert.equal(segment.tokens, 0);
+    state.totalTokens = 9274;
+    assert.equal(startOrTouchLiveSegment(dateKey, nowTs + 1000).tokens, 26);
+  } finally {
+    Object.assign(state, previousState);
+  }
+});

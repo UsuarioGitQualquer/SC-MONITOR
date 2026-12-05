@@ -1,4 +1,4 @@
-SC MONITOR - VERSION 5.1.0
+SC MONITOR - VERSION 5.2.1
 ========================================================================
 
        Local audience, chat, tips, goals, and moderation dashboard
@@ -8,18 +8,29 @@ SC MONITOR - VERSION 5.1.0
 
 SC Monitor is a Chromium browser extension that monitors activity in
 Stripchat rooms in real time. Data is processed and stored locally in the
-browser. Version 5.1.0 expands reports and safety features with heuristic
-behavior alerts, manual user lists, and moderation records grouped by user. It
-also improves combined earnings and audience charts. It retains the offline
+browser. Version 5.2.1 improves incident-day reports with notes, daily visit
+counts and time, and an indicator for users also present on non-incident days.
+Version 5.2.0 introduced incident-day marking and detailed presence lists. It
+also expands reports and safety features with heuristic behavior alerts, manual
+user lists, and moderation records grouped by user. It improves combined earnings
+and audience charts. It retains the offline
 detection improvements from 5.0.3 and the analytics introduced in 5.0.
 
 [Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 
 ------------------------------------------------------------------------
-📌 VERSION 5.1.0 HIGHLIGHTS
+📌 VERSION 5.2.1 HIGHLIGHTS
 ------------------------------------------------------------------------
 
 USER-CENTERED REPORTS AND SAFETY
+
+   - Reports allow marking a day as associated with a leaked video and saving
+     notes. The card lists users present that day with manual classification,
+     league/level, entry/exit times, that day's time and visits, tokens, tips,
+     and messages. The period report's "Incident days" filter combines users
+     present on those days and indicates whether they were also present on
+     non-incident days. This indicates recorded presence only; it does not
+     identify or accuse the source of a leak.
 
    - Period reports covering two or more days show daily token earnings and
      average viewers in a full-width chart. The hourly event and moderation
@@ -131,7 +142,6 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
 
    - 📅 Daily Summary (Today) combines all broadcasts from the day, including
      tokens, the highest viewer peak, and user and league statistics.
-     
      <img width="602" height="620" alt="Daily summary" src="https://github.com/user-attachments/assets/a77bd62f-160d-4736-958f-c276c4ac62e7" />
 
    - Token Flow can use 5-, 10-, or 30-minute blocks, 1-hour blocks, or Auto,
@@ -242,6 +252,7 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
    - Period reports also include a day/hour heatmap, activity and moderation
      timeline, user engagement, audience efficiency, league contributions,
      and a combined goals-and-shows history.
+     <img width="557" height="817" alt="Popup" src="https://github.com/user-attachments/assets/21ed5981-6721-426d-b43a-76cc31b0d6b0" />
      <img width="1794" height="892" alt="Reports page" src="https://github.com/user-attachments/assets/b5c41815-a284-4d27-8cf2-1a4a3a04e03c" />
 
    HOW TO READ THE REPORT CHARTS
@@ -267,6 +278,10 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      and recorded roulette results. Tables also show sessions, tippers,
      suspected users, and muted users when data is available. The daily
      summary also counts shows by type: ticket, private, exclusive, and group.
+     The "Day marked for a leak" card can be marked or unmarked and shows a full
+     table of present users: manual classification, league/level, entry, exit,
+     room time, visits, tokens, tips, and messages. When marked, the card uses
+     a red highlight without attributing the source of the leak.
 
    - The Session report's combined chart shows audience and earnings over the
      selected live's intervals. It also includes token and listed-user flow,
@@ -278,6 +293,9 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      period; "Average tokens by hour" divides that total by active days. Pace
      charts use tokens per net live hour (tk/h). "Largest tip" shows the
      maximum tip in each grouping, not the sum of tips.
+     The "Incident days" filter can limit the period to days associated with
+     leaks; in this mode, the report consolidates users present on those days
+     and shows whether they were also present on non-incident days.
 
    - Audience charts include daily viewer peaks and averages, hourly averages,
      and averages of listed users and users with tokens by hour, date, and
@@ -354,16 +372,14 @@ TABS
    - 📊 General: shows the room and monitoring status, session and daily
      tokens, total and net time, viewers, and Fan Club/show rate settings.
      Show values are estimates.
-     
-     <img width="618" height="190" alt="General tab" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />     
-     <img width="600" height="337" alt="configuracao" src="https://github.com/user-attachments/assets/adf8e6f1-1e56-4bab-bb77-0806e6cb54a2" />
+     <img width="618" height="190" alt="General tab" src="https://github.com/user-attachments/assets/ad4d40dd-0ad5-455d-a4a8-bb36bb804a32" />
+     <img width="600" height="337" alt="Configuration" src="https://github.com/user-attachments/assets/adf8e6f1-1e56-4bab-bb77-0806e6cb54a2" />
 
    - 👥 Users: shows audience counts, new and returning users, leagues, the
      listed-user chart, and the user list with tokens, tips, and messages.
      Filters show everyone, new users, or returning users. It also supports
      manual whitelist/blacklist labels and heuristic unusual-behavior alerts;
      these do not confirm that an account is a bot.
-     
      <img width="632" height="230" alt="Users tab" src="https://github.com/user-attachments/assets/9c1a5a94-4412-4c69-8763-266e2f6d15e0" />
 
    - 💰 Events: brings together captured events such as tips, content
@@ -395,13 +411,11 @@ PANEL CONTROLS
    - Language: choose Português (Brasil), Español, or English in the panel
      header or on the reports page. The preference is applied to open
      interfaces.
-     
      <img width="640" height="258" alt="Language selector" src="https://github.com/user-attachments/assets/d9a3bc93-32a7-4638-b9c6-852adee1d358" />
 
    - Monitor / Pause Monitor: manually starts or ends collection for the
      current session. Pausing ends and saves the session; it does not delete
      daily history.
-     
      <img width="681" height="302" alt="Monitor button" src="https://github.com/user-attachments/assets/d0549c14-3bdd-4ff4-8b36-c87e360c39fe" />
 
    - Automatic Collection: while monitoring is active, switches between the
@@ -445,7 +459,7 @@ PANEL CONTROLS
 ```text
 site_monitor/
 
-├── manifest.json            # Chromium Manifest V3 extension configuration (v5.1.0)
+├── manifest.json            # Chromium Manifest V3 extension configuration (v5.2.1)
 ├── README.md                # Main project documentation
 ├── README.en.md             # English documentation
 ├── README.es.md             # Spanish documentation

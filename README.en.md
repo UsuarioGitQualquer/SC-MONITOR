@@ -26,11 +26,13 @@ USER-CENTERED REPORTS AND SAFETY
 
    - Reports allow marking a day as associated with a leaked video and saving
      notes. The card lists users present that day with manual classification,
-     league/level, entry/exit times, that day's time and visits, tokens, tips,
-     and messages. The period report's "Incident days" filter combines users
-     present on those days and indicates whether they were also present on
-     non-incident days. This indicates recorded presence only; it does not
-     identify or accuse the source of a leak.
+     league/level, every recorded entry and exit time, that day's time and
+     visits, tokens, tips, and messages. In period reports, the times also
+     include the date. Older records without event history are not reconstructed.
+     The period report's "Incident days" filter combines users present on those
+     days and indicates whether they were also present on non-incident days.
+     This indicates recorded presence only; it does not identify or accuse the
+     source of a leak.
 
    - Period reports covering two or more days show daily token earnings and
      average viewers in a full-width chart. The hourly event and moderation
@@ -279,9 +281,11 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      suspected users, and muted users when data is available. The daily
      summary also counts shows by type: ticket, private, exclusive, and group.
      The "Day marked for a leak" card can be marked or unmarked and shows a full
-     table of present users: manual classification, league/level, entry, exit,
-     room time, visits, tokens, tips, and messages. When marked, the card uses
-     a red highlight without attributing the source of the leak.
+     table of present users: manual classification, league/level, every
+     recorded entry and exit time, room time, visits, tokens, tips, and messages.
+     In period reports, the times also include the date; older records without
+     event history are not reconstructed. When marked, the card uses a red
+     highlight without attributing the source of the leak.
 
    - The Session report's combined chart shows audience and earnings over the
      selected live's intervals. It also includes token and listed-user flow,

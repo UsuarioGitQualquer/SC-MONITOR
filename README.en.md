@@ -581,15 +581,30 @@ Download the source from GitHub:
 
 2. Turn on "Developer mode" in the upper-right corner.
 
-3. Choose the appropriate procedure:
-   - NEW INSTALLATION: click "Load unpacked" in the upper-left corner and
-     select the project root folder containing `manifest.json`.
-   - UPDATE: find SC Monitor in the extensions list and click the reload
-     icon (↻) on its card.
+3. Choose how to install or update:
+   - FIRST INSTALLATION: click "Load unpacked" and select the project root
+     folder, where `manifest.json` is directly located.
+
+   - UPDATE WITHOUT UNINSTALLING (recommended): keep the extension installed
+     and update the files in the same folder already loaded by the browser.
+     For an existing Git clone, open a terminal in that folder and run
+     `git pull`. For a ZIP download, extract the new version and copy/replace
+     its files in the existing folder; do not create a nested folder or change
+     the loaded path. Then, on `chrome://extensions/`, click the reload icon
+     (↻) on the SC Monitor card and reload Stripchat tabs. Do not click Remove;
+     keeping the extension installed preserves its identity and local data.
+
+   - UPDATE BY UNINSTALLING: first export a full JSON backup from the panel or
+     Reports page and save it outside the browser. On `chrome://extensions/`,
+     remove SC Monitor. Load the new version with "Load unpacked", selecting
+     the project root containing `manifest.json`, then import the backup.
+     Uninstalling may erase local data; without a backup, do not count on being
+     able to recover it.
 
 4. Open a Stripchat broadcast page and click the 📊 extension icon. If the
-   extension was updated while the room was already open, opening its popup
-   attempts to reconnect the panel automatically without reloading the page.
+   room was already open during the update, opening the popup attempts to
+   reconnect the panel; reloading the tab also ensures Stripchat loads the
+   updated code.
 
 
 Allow use in Incognito windows (optional):

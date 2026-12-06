@@ -254,9 +254,41 @@ test("renders rich leak-day presence details across the full card", () => {
   assert.match(html, /Prata · Nv\. 14/);
   assert.match(html, /21:00/);
   assert.match(html, /22:00/);
-  assert.match(html, /01:01:00/);
+  assert.match(html, /Tempo no dia/);
+  assert.match(html, /Visitas no dia/);
+  assert.match(html, /61m 0s/);
   assert.match(html, /3x/);
   assert.match(html, /30 tk/);
+});
+
+test("does not use lifetime time or visits as daily leak-day values", () => {
+  const html = buildDailyReportHtml({
+    report: {
+      modelId: "model-a",
+      modelName: "modelo",
+      dateBr: "03/12/2026",
+      dateKey: "2026-12-03",
+      totalTokens: 0,
+      peakViewers: 0,
+      avgViewers: 0,
+      netSeconds: 0,
+      bruteSeconds: 0,
+      liveSessions: [],
+    },
+    daily: {
+      presentUsersSnapshot: [{
+        name: "Usuário legado",
+        totalTimeSpent: 73955,
+        visitCount: 8,
+      }],
+    },
+  });
+
+  const userRow = html.match(/<tr>\s*<td><strong>Usuário legado<\/strong>[\s\S]*?<\/tr>/)?.[0];
+  assert.ok(userRow);
+  assert.match(userRow, /<td style="font-size:11px;line-height:1\.3;">—<\/td>/);
+  assert.match(userRow, /<td style="text-align:right;">—<\/td>/);
+  assert.doesNotMatch(userRow, /1232m 35s|8x/);
 });
 
 test("renders daily report details and escapes user content", () => {

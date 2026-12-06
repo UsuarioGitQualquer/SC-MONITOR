@@ -167,6 +167,7 @@
     localDateKey,
     resetSessionStats,
     ensureDailyBucket,
+    recordUserVisitEvent,
     trimCapturedEvents,
     recordMinuteMetric,
     startOrTouchLiveSegment,
@@ -1468,6 +1469,7 @@
       user._lastVisitStartedAt = visitStart;
       user._lastVisitEndedAt = endTs;
       user.totalTimeSpent = (Number(user.totalTimeSpent) || 0) + visitDuration;
+      recordUserVisitEvent(user.name, "exit", endTs);
       user.isListed = false;
       user._currentVisitStart = null;
     });

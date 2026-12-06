@@ -6,6 +6,7 @@ import {
   getMonitoring,
   ensureDailyBucket,
   localDateKey,
+  recordUserVisitEvent,
 } from "../core/state.js";
 import { saveToGlobalHistory } from "../core/persistence.js";
 import { requestUIRefresh, UI_REFRESH } from "../core/ui-refresh.js";
@@ -602,6 +603,7 @@ export function scanUsers() {
         if (!Number.isFinite(Number(u._currentVisitStart)) || !u._currentVisitStart) {
           u._currentVisitStart = now;
         }
+        recordUserVisitEvent(name, "entry", Number(u._currentVisitStart) || now);
         if (!Number.isFinite(Number(u._visitMessagesStart))) {
           u._visitMessagesStart = Number(u.messages) || 0;
         }
@@ -619,12 +621,16 @@ export function scanUsers() {
       if (!u) continue;
       const lowerName = String(name || "").toLowerCase();
       if (u.isListed && !currentActiveUsernames.has(lowerName)) {
+        const visitStart = Number(u._currentVisitStart) || now;
         const visitDuration = Math.max(
           0,
-          Math.floor((now - (u._currentVisitStart || now)) / 1000),
+          Math.floor((now - visitStart) / 1000),
         );
         u._currentVisitDuration = visitDuration;
+        u._lastVisitStartedAt = visitStart;
+        u._lastVisitEndedAt = now;
         u.totalTimeSpent = (u.totalTimeSpent || 0) + visitDuration;
+        recordUserVisitEvent(name, "exit", now);
         u.isListed = false;
         u._currentVisitStart = null;
       }

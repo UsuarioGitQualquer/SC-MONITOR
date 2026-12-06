@@ -401,6 +401,11 @@ export function mergeDailyReportBuckets(dailies = []) {
     "behavioralAlerts",
     (alert) => String(alert.username || "").toLocaleLowerCase(),
   );
+  merged.userVisitEvents = mergeDailyRecordArrays(
+    sources,
+    "userVisitEvents",
+    (event) => `${String(event.username || "").toLocaleLowerCase()}|${event.type}|${Number(event.timestamp) || 0}`,
+  );
   const deletedMutedUserIds = new Set(
     sources.flatMap((source) => Array.isArray(source.mutedUserDeletedIds)
       ? source.mutedUserDeletedIds
@@ -1858,6 +1863,28 @@ export function buildPeriodReportSummary({
       ...dailyShowStats.exclusive.exclusiveShows.map((show) => copyShowWithParticipants(show, dateKey)),
     );
     if (daily.leakFlagged === true) {
+      const dailyBehavioralAlerts = Array.isArray(daily.behavioralAlerts)
+        ? daily.behavioralAlerts
+        : Object.values(daily.behavioralAlerts || {});
+      const dailyGraySuspects = Array.isArray(daily.suspectBots)
+        ? daily.suspectBots
+        : Object.values(daily.suspectBots || {});
+      const dailyBehavioralNames = new Set(dailyBehavioralAlerts
+        .map((alert) => String(alert?.username || "").trim().toLocaleLowerCase())
+        .filter(Boolean));
+      const dailyGraySuspectNames = new Set(dailyGraySuspects
+        .map((suspect) => String(suspect?.username || "").trim().toLocaleLowerCase())
+        .filter(Boolean));
+      const dailyVisitEventsByUser = new Map();
+      (Array.isArray(daily.userVisitEvents) ? daily.userVisitEvents : []).forEach((event) => {
+        const key = String(event?.username || "").trim().toLocaleLowerCase();
+        const type = event?.type === "entry" || event?.type === "exit" ? event.type : "";
+        const timestamp = Number(event?.timestamp) || 0;
+        if (!key || !type || timestamp <= 0) return;
+        const events = dailyVisitEventsByUser.get(key) || [];
+        events.push({ ...event, type, timestamp, dateKey: event.dateKey || dateKey });
+        dailyVisitEventsByUser.set(key, events);
+      });
       leakFlaggedDays.push({
         dateKey,
         label: shortDate,
@@ -1897,6 +1924,9 @@ export function buildPeriodReportSummary({
             markedDayTimeSpent: dailyTimeSpent || 0,
             visitCountDaysRecorded: dailyVisitCount === null ? 0 : 1,
             timeDaysRecorded: dailyTimeSpent === null ? 0 : 1,
+            behavioralAlertDays: dailyBehavioralNames.has(key) ? [dateKey] : [],
+            graySuspectDays: dailyGraySuspectNames.has(key) ? [dateKey] : [],
+            visitEvents: dailyVisitEventsByUser.get(key) || [],
             unmarkedDays: leakUnmarkedPresenceMap.get(key) || [],
             hasUnmarkedDays: leakUnmarkedDateKeys.length > 0,
             unmarkedDayCount: leakUnmarkedDateKeys.length,
@@ -1919,6 +1949,30 @@ export function buildPeriodReportSummary({
           previous.markedDayTimeSpent += dailyTimeSpent;
           previous.timeDaysRecorded += 1;
         }
+        if (
+          dailyBehavioralNames.has(key) &&
+          !previous.behavioralAlertDays.includes(dateKey)
+        ) {
+          previous.behavioralAlertDays.push(dateKey);
+        }
+        if (
+          dailyGraySuspectNames.has(key) &&
+          !previous.graySuspectDays.includes(dateKey)
+        ) {
+          previous.graySuspectDays.push(dateKey);
+        }
+        const previousVisitEvents = Array.isArray(previous.visitEvents)
+          ? previous.visitEvents
+          : [];
+        const knownVisitEvents = new Set(previousVisitEvents.map((event) =>
+          `${event.type}|${Number(event.timestamp) || 0}`));
+        (dailyVisitEventsByUser.get(key) || []).forEach((event) => {
+          const eventKey = `${event.type}|${Number(event.timestamp) || 0}`;
+          if (knownVisitEvents.has(eventKey)) return;
+          knownVisitEvents.add(eventKey);
+          previousVisitEvents.push(event);
+        });
+        previous.visitEvents = previousVisitEvents;
         previous.unmarkedDays = leakUnmarkedPresenceMap.get(key) || [];
         previous.hasUnmarkedDays = leakUnmarkedDateKeys.length > 0;
         previous.unmarkedDayCount = leakUnmarkedDateKeys.length;

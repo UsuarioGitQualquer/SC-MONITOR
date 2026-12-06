@@ -28,11 +28,13 @@ INFORMES Y SEGURIDAD CENTRADOS EN EL USUARIO
 
    - Los informes permiten marcar un día como asociado a un vídeo filtrado y
      guardar observaciones. La tarjeta lista a los usuarios presentes ese día
-     con clasificación manual, liga/nivel, entradas/salidas, tiempo y visitas
-     de ese día, tokens, propinas y mensajes. El filtro «Días con incidente»
-     consolida esos usuarios e indica si también estuvieron presentes en días
-     sin incidente. La marca indica presencia registrada; no identifica ni acusa
-     al autor.
+     con clasificación manual, liga/nivel, la hora de cada entrada y salida
+     registrada, tiempo y visitas de ese día, tokens, propinas y mensajes. En
+     los informes por período, las horas también incluyen la fecha. No se
+     reconstruyen eventos en registros antiguos que no los guardaron. El filtro
+     «Días con incidente» consolida esos usuarios e indica si también estuvieron
+     presentes en días sin incidente. La marca indica presencia registrada; no
+     identifica ni acusa al autor.
 
    - Los informes por período de dos o más días muestran las ganancias diarias
      en tokens y el promedio de espectadores en un gráfico de ancho completo.
@@ -312,9 +314,11 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      privado, exclusivo y grupal.
      La tarjeta «Día marcado por filtración» puede marcarse o desmarcarse y
      muestra una tabla amplia con los usuarios presentes: clasificación manual,
-     liga/nivel, entrada, salida, tiempo en sala, visitas, tokens, propinas y
-     mensajes. Cuando está marcada, la tarjeta se destaca en rojo sin atribuir
-     la autoría del filtrado.
+     liga/nivel, la hora de cada entrada y salida registrada, tiempo en sala,
+     visitas, tokens, propinas y mensajes. En los informes por período, las
+     horas también incluyen la fecha; no se reconstruyen eventos en registros
+     antiguos que no los guardaron. Cuando está marcada, la tarjeta se destaca
+     en rojo sin atribuir la autoría del filtrado.
 
    - El gráfico combinado del informe por Sesión muestra la audiencia y las
      ganancias de la live en los intervalos seleccionados. También incluye el

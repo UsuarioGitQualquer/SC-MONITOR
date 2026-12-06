@@ -632,17 +632,33 @@ Descargar el código desde GitHub:
 
 2. Activa "Modo de desarrollador" en la esquina superior derecha.
 
-3. Elige el procedimiento correspondiente:
-   - INSTALACIÓN NUEVA: haz clic en "Load unpacked" (Cargar descomprimida)
-     en la esquina superior izquierda y selecciona la carpeta raíz del
-     proyecto que contiene `manifest.json`.
-   - ACTUALIZACIÓN: busca SC Monitor en la lista de extensiones y haz clic
-     en el icono de recarga (↻) de su tarjeta.
+3. Elige cómo instalar o actualizar:
+   - PRIMERA INSTALACIÓN: haz clic en "Load unpacked" (Cargar descomprimida)
+     y selecciona la carpeta raíz del proyecto, donde está directamente
+     `manifest.json`.
 
-4. Abre la página de una transmisión de Stripchat y haz clic en el icono 📊
-   de la extensión. Si la extensión se actualizó con la sala ya abierta, al
-   abrir el popup se intentará reconectar el panel automáticamente, sin
-   recargar la página.
+   - ACTUALIZAR SIN DESINSTALAR (recomendado): mantén la extensión instalada
+     y actualiza los archivos en la misma carpeta que ya está cargada en el
+     navegador. Si clonaste el repositorio, abre una terminal en esa carpeta y
+     ejecuta `git pull`. Si descargaste un ZIP, extrae la nueva versión y copia
+     o reemplaza sus archivos dentro de la carpeta existente; no crees otra
+     carpeta anidada ni cambies la ruta cargada. Después, en
+     `chrome://extensions/`, haz clic en el icono de recarga (↻) de SC Monitor
+     y recarga las pestañas de Stripchat. No hagas clic en «Eliminar»:
+     conservar la extensión instalada mantiene su identidad y sus datos locales.
+
+   - ACTUALIZAR DESINSTALANDO: antes de eliminar la extensión, exporta una copia
+     de seguridad JSON completa desde el panel o la página de informes y guarda
+     el archivo fuera del navegador. En `chrome://extensions/`, elimina
+     SC Monitor. Luego carga la nueva versión con "Load unpacked", selecciona
+     la carpeta raíz que contiene `manifest.json` e importa la copia. La
+     desinstalación puede borrar los datos locales; sin una copia, no cuentes
+     con poder recuperarlos.
+
+4. Abre una página de transmisión de Stripchat y haz clic en el icono 📊
+   de la extensión. Si la sala ya estaba abierta durante la actualización,
+   abrir el popup intenta reconectar el panel; recargar la pestaña también
+   garantiza que Stripchat cargue el código actualizado.
 
 
 Permitir el uso en ventanas de incógnito (opcional):

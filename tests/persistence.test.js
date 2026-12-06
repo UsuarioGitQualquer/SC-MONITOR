@@ -228,7 +228,7 @@ test("tracks leak-day visit counts and time separately from lifetime totals", as
   resetFixture();
   const firstVisitStart = Date.parse(`${TEST_DAY}T10:00:00-03:00`);
   const user = {
-    name: "Visitor",
+    name: "User A",
     firstSeenDate: "2026-11-18",
     lastSeenDate: TEST_DAY,
     _firstSeenTimestamp: Date.parse("2026-11-18T10:00:00-03:00"),
@@ -239,13 +239,20 @@ test("tracks leak-day visit counts and time separately from lifetime totals", as
     totalTimeSpent: 60,
     isListed: false,
   };
-  state.users = { Visitor: user };
+  const visitEvents = [
+    { username: "User A", type: "entry", timestamp: firstVisitStart, dateKey: TEST_DAY },
+    { username: "User A", type: "exit", timestamp: firstVisitStart + 60_000, dateKey: TEST_DAY },
+  ];
+  state.dailyBuckets[TEST_DAY].userVisitEvents = visitEvents;
+  state.users = { "User A": user };
 
   assert.equal((await save()).ok, true);
   const dailyKey = `scm:model:test-model:daily:${TEST_DAY}`;
   let visitor = storage[dailyKey].presentUsersSnapshot[0];
   assert.equal(visitor.dailyVisitCount, 1);
   assert.equal(visitor.dailyTimeSpent, 60);
+  assert.deepEqual(storage[dailyKey].userVisitEvents, visitEvents);
+  assert.deepEqual(visitor.visitEvents, visitEvents);
 
   const secondVisitStart = Date.parse(`${TEST_DAY}T11:00:00-03:00`);
   Object.assign(user, {

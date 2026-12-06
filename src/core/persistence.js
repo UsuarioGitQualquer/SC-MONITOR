@@ -368,6 +368,7 @@ export function saveDailyStats(
           minuteBuckets: {},
           liveSessions: {},
           sessions: {},
+          userVisitEvents: [],
           suspectBots: [],
           behavioralAlerts: [],
           largestTip: null,
@@ -465,6 +466,27 @@ export function saveDailyStats(
           ...(daily.liveSessions || {}),
           ...(existingBucket.liveSessions || {}),
         };
+        const mergedVisitEvents = new Map();
+        [
+          ...(Array.isArray(daily.userVisitEvents) ? daily.userVisitEvents : []),
+          ...(Array.isArray(existingBucket.userVisitEvents) ? existingBucket.userVisitEvents : []),
+        ].forEach((event) => {
+          const username = String(event?.username || "").trim();
+          const type = event?.type === "entry" || event?.type === "exit" ? event.type : "";
+          const timestamp = Number(event?.timestamp) || 0;
+          if (!username || !type || timestamp <= 0) return;
+          const key = `${username.toLocaleLowerCase()}|${type}|${timestamp}`;
+          if (!mergedVisitEvents.has(key)) {
+            mergedVisitEvents.set(key, {
+              username,
+              type,
+              timestamp,
+              dateKey: String(event.dateKey || localDateKey(timestamp)),
+            });
+          }
+        });
+        daily.userVisitEvents = Array.from(mergedVisitEvents.values())
+          .sort((a, b) => a.timestamp - b.timestamp);
 
         const mergedSuspects = new Map();
         [
@@ -884,6 +906,14 @@ export function saveDailyStats(
             ),
             isListed: Boolean(user.isListed),
           }));
+        const visitEventsByUser = new Map();
+        daily.userVisitEvents.forEach((event) => {
+          const key = String(event.username || "").trim().toLocaleLowerCase();
+          if (!key) return;
+          const events = visitEventsByUser.get(key) || [];
+          events.push(event);
+          visitEventsByUser.set(key, events);
+        });
         const presentUsersMap = new Map(
           [
             ...(Array.isArray(existingBucket.presentUsersSnapshot)
@@ -894,7 +924,13 @@ export function saveDailyStats(
               : []),
           ].map((user) => [
             String(user?.name || "").trim().toLocaleLowerCase(),
-            { ...user, name: String(user?.name || "").trim() },
+            {
+              ...user,
+              name: String(user?.name || "").trim(),
+              visitEvents: visitEventsByUser.get(
+                String(user?.name || "").trim().toLocaleLowerCase(),
+              ) || user.visitEvents || [],
+            },
           ]).filter(([key]) => Boolean(key)),
         );
         Object.values(source.users || {}).forEach((user) => {
@@ -996,6 +1032,7 @@ export function saveDailyStats(
               Number(user._currentVisitDuration) || 0,
             ),
             isListed: Boolean(user.isListed),
+            visitEvents: visitEventsByUser.get(key) || previous?.visitEvents || [],
             visitCount: Math.max(
               Number(previous?.visitCount) || 0,
               Number(user.visitCount) || 1,

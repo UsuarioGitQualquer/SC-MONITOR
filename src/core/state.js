@@ -121,6 +121,7 @@ export function createEmptyDailyBucket(dayKey = localDateKey(), baseTokens = 0, 
     leakFlagged: false,
     leakFlaggedAt: 0,
     presentUsersSnapshot: [],
+    userVisitEvents: [],
     largestTip: null,
     eventSummaryTotals: {},
     menuOptionTotals: {},
@@ -170,6 +171,30 @@ export function ensureDailyBucket(dayKey = localDateKey()) {
   }
   state.dailyKey = dayKey;
   return state.dailyBuckets[dayKey];
+}
+
+export function recordUserVisitEvent(username, type, timestamp = Date.now()) {
+  const name = String(username || "").trim();
+  const eventType = type === "entry" || type === "exit" ? type : "";
+  const eventTimestamp = Number(timestamp);
+  if (!name || !eventType || !Number.isFinite(eventTimestamp) || eventTimestamp <= 0) {
+    return null;
+  }
+
+  const dayKey = localDateKey(eventTimestamp);
+  const previousDailyKey = state.dailyKey;
+  const bucket = ensureDailyBucket(dayKey);
+  state.dailyKey = previousDailyKey;
+  if (!Array.isArray(bucket.userVisitEvents)) bucket.userVisitEvents = [];
+  const eventKey = `${name.toLocaleLowerCase()}|${eventType}|${eventTimestamp}`;
+  const existing = bucket.userVisitEvents.find((event) =>
+    `${String(event?.username || "").trim().toLocaleLowerCase()}|${event?.type}|${Number(event?.timestamp) || 0}` === eventKey,
+  );
+  if (existing) return existing;
+
+  const event = { username: name, type: eventType, timestamp: eventTimestamp, dateKey: dayKey };
+  bucket.userVisitEvents.push(event);
+  return event;
 }
 
 export function recordDailyKingChatTip(username, amount, dayKey = localDateKey()) {

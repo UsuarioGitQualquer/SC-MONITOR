@@ -214,7 +214,7 @@ test("renders rich leak-day presence details across the full card", () => {
       dateBr: "20/11/2026",
       dateKey: "2026-11-20",
       userClassifications: {
-        "user:ana": { username: "Ana", classification: "blacklist" },
+        "user:user a": { username: "User A", classification: "blacklist" },
       },
       totalTokens: 0,
       peakViewers: 0,
@@ -226,8 +226,14 @@ test("renders rich leak-day presence details across the full card", () => {
     daily: {
       leakFlagged: true,
       leakNote: "Conferir <script>alert(1)</script>",
+      userVisitEvents: [
+        { username: "User A", type: "entry", timestamp: Date.parse("2026-11-20T21:00:00-03:00"), dateKey: "2026-11-20" },
+        { username: "User A", type: "exit", timestamp: Date.parse("2026-11-20T21:15:00-03:00"), dateKey: "2026-11-20" },
+        { username: "User A", type: "entry", timestamp: Date.parse("2026-11-20T21:30:00-03:00"), dateKey: "2026-11-20" },
+        { username: "User A", type: "exit", timestamp: Date.parse("2026-11-20T22:00:00-03:00"), dateKey: "2026-11-20" },
+      ],
       presentUsersSnapshot: [{
-        name: "Ana",
+        name: "User A",
         tokens: 30,
         tips: 2,
         messages: 5,
@@ -252,7 +258,10 @@ test("renders rich leak-day presence details across the full card", () => {
   assert.match(html, /Usuário<\/th><th>Classificação<\/th>/);
   assert.match(html, /Blacklist/);
   assert.match(html, /Prata · Nv\. 14/);
-  assert.match(html, /21:00/);
+  assert.match(html, /1\. 21:00/);
+  assert.match(html, /2\. 21:30/);
+  assert.match(html, /1\. 21:15/);
+  assert.match(html, /2\. 22:00/);
   assert.match(html, /22:00/);
   assert.match(html, /Tempo no dia/);
   assert.match(html, /Visitas no dia/);
@@ -276,10 +285,15 @@ test("does not use lifetime time or visits as daily leak-day values", () => {
       liveSessions: [],
     },
     daily: {
+      behavioralAlerts: [{ username: "USUÁRIO LEGADO" }],
+      suspectBots: [{ username: "Conta cinza" }],
       presentUsersSnapshot: [{
         name: "Usuário legado",
         totalTimeSpent: 73955,
         visitCount: 8,
+      }, {
+        name: "Conta cinza",
+        league: "grey",
       }],
     },
   });
@@ -289,6 +303,43 @@ test("does not use lifetime time or visits as daily leak-day values", () => {
   assert.match(userRow, /<td style="font-size:11px;line-height:1\.3;">—<\/td>/);
   assert.match(userRow, /<td style="text-align:right;">—<\/td>/);
   assert.doesNotMatch(userRow, /1232m 35s|8x/);
+  assert.match(userRow, /Comportamento atípico/);
+  assert.match(html, /Suspeita cinza/);
+});
+
+test("shows behavioral and gray-suspect signals in period leak presence", () => {
+  const dateKey = "2026-12-03";
+  const summary = buildPeriodReportSummary({
+    modelId: "model",
+    start: dateKey,
+    end: dateKey,
+    dateKeys: [dateKey],
+    dailyByDate: {
+      [dateKey]: {
+        leakFlagged: true,
+        behavioralAlerts: [{ username: "Usuário A" }],
+        suspectBots: [{ username: "Conta cinza B" }],
+        userVisitEvents: [
+          { username: "Usuário A", type: "entry", timestamp: Date.parse("2026-12-03T20:10:00-03:00") },
+          { username: "Usuário A", type: "exit", timestamp: Date.parse("2026-12-03T20:25:00-03:00") },
+          { username: "Usuário A", type: "entry", timestamp: Date.parse("2026-12-03T20:40:00-03:00") },
+          { username: "Usuário A", type: "exit", timestamp: Date.parse("2026-12-03T20:55:00-03:00") },
+        ],
+        presentUsersSnapshot: [
+          { name: "Usuário A", league: "silver" },
+          { name: "Conta cinza B", league: "grey" },
+        ],
+      },
+    },
+  });
+  const html = buildPeriodReportHtml(summary);
+
+  assert.match(html, /Comportamento atípico \(1 dia\(s\)\)/);
+  assert.match(html, /Suspeita cinza \(1 dia\(s\)\)/);
+  assert.match(html, /03\/12 20:10/);
+  assert.match(html, /03\/12 20:25/);
+  assert.match(html, /03\/12 20:40/);
+  assert.match(html, /03\/12 20:55/);
 });
 
 test("renders daily report details and escapes user content", () => {
@@ -608,7 +659,7 @@ test("renders daily report details and escapes user content", () => {
   );
   assert.ok(
     html.indexOf("<h2>Rei da sala neste dia</h2") <
-      html.indexOf("<h2>Dia marcado por vazamento</h2"),
+      html.indexOf("<h2>Dia marcado com vazamento</h2"),
   );
   assert.match(html, /&lt;Doador&gt;.*120 tk.*Roleta/);
 });

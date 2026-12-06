@@ -865,6 +865,9 @@ test("merges daily buckets from same-name model IDs without dropping live sessio
         manualEntry: true,
         manualAmount: 5,
       }],
+      userVisitEvents: [
+        { username: "User One", type: "entry", timestamp: 1000 },
+      ],
     },
     {
       date: "2026-11-24",
@@ -904,6 +907,11 @@ test("merges daily buckets from same-name model IDs without dropping live sessio
         manualEntry: true,
         manualAmount: 7,
       }],
+      userVisitEvents: [
+        { username: "User One", type: "entry", timestamp: 1000 },
+        { username: "User One", type: "exit", timestamp: 2000 },
+        { username: "User One", type: "entry", timestamp: 3000 },
+      ],
     },
   ]);
   const report = buildReportData(
@@ -921,6 +929,11 @@ test("merges daily buckets from same-name model IDs without dropping live sessio
   );
   assert.equal(report.netSeconds, 4463);
   assert.deepEqual(report.donorRows, [{ name: "User One", tokens: 30, tips: 5 }]);
+  assert.deepEqual(merged.userVisitEvents.map(({ type, timestamp }) => [type, timestamp]), [
+    ["entry", 1000],
+    ["exit", 2000],
+    ["entry", 3000],
+  ]);
 });
 
 test("daily muted-user deletion markers are retained alongside aggregate source records", () => {

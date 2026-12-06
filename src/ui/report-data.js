@@ -1640,6 +1640,57 @@ export function listPeriodReportDateKeys(start, end) {
   return dateKeys;
 }
 
+function deriveDailyPresenceFromCumulativeSnapshots(dailyByDate, dateKeys) {
+  if (!dailyByDate || typeof dailyByDate !== "object") return;
+  const sortedDateKeys = [...new Set((Array.isArray(dateKeys) ? dateKeys : [])
+    .filter((dateKey) => /^\d{4}-\d{2}-\d{2}$/.test(String(dateKey))))]
+    .sort((a, b) => a.localeCompare(b));
+  const previous = new Map();
+
+  sortedDateKeys.forEach((dateKey) => {
+    const daily = dailyByDate[dateKey];
+    if (!daily || typeof daily !== "object") return;
+    const users = Array.isArray(daily.presentUsersSnapshot)
+      ? daily.presentUsersSnapshot
+      : Array.isArray(daily.topUsersSnapshot)
+        ? daily.topUsersSnapshot
+        : [];
+
+    users.forEach((user) => {
+      if (!user || typeof user !== "object") return;
+      const name = String(user.name || "").trim();
+      if (!name) return;
+      const key = name.toLocaleLowerCase();
+      const lastSeenDate = String(user.lastSeenDate || "");
+      if (lastSeenDate && lastSeenDate !== dateKey) return;
+
+      const cumulativeTime = Math.max(0, Number(user.totalTimeSpent) || 0);
+      const cumulativeVisits = Math.max(0, Number(user.visitCount) || 0);
+      const previousValues = previous.get(key);
+
+      if (user.dailyTimeSpent === undefined || user.dailyTimeSpent === null) {
+        if (previousValues) {
+          user.dailyTimeSpent = Math.max(0, cumulativeTime - previousValues.time);
+        } else if (String(user.firstSeenDate || "") === dateKey) {
+          user.dailyTimeSpent = cumulativeTime;
+        } else {
+          user.dailyTimeSpent = 0;
+        }
+      }
+      if (user.dailyVisitCount === undefined || user.dailyVisitCount === null) {
+        if (previousValues) {
+          user.dailyVisitCount = Math.max(0, cumulativeVisits - previousValues.visits);
+        } else if (String(user.firstSeenDate || "") === dateKey) {
+          user.dailyVisitCount = Math.max(1, cumulativeVisits);
+        } else {
+          user.dailyVisitCount = 0;
+        }
+      }
+      previous.set(key, { time: cumulativeTime, visits: cumulativeVisits });
+    });
+  });
+}
+
 export function buildPeriodReportSummary({
   modelId,
   modelEntries = [],
@@ -1647,9 +1698,14 @@ export function buildPeriodReportSummary({
   end,
   dateKeys = [],
   allDateKeys = null,
+  presenceHistoryDateKeys = null,
   dailyByDate = {},
   granularity = "day",
 }) {
+  deriveDailyPresenceFromCumulativeSnapshots(
+    dailyByDate,
+    presenceHistoryDateKeys || allDateKeys || dateKeys,
+  );
   const entryByDate = new Map(modelEntries.map((entry) => [entry.dateKey, entry]));
   const hourlyTokens = Array(24).fill(0);
   const hourlyNetSeconds = Array(24).fill(0);

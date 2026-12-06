@@ -602,15 +602,30 @@ Baixar o código pelo GitHub:
 
 2. No canto superior direito, ative a chave "Modo do desenvolvedor" (Developer mode).
 
-3. Escolha o procedimento conforme o seu caso:
-   - SE FOR UMA INSTALAÇÃO NOVA: Clique no botão "Carregar sem compactação" 
-     (Load unpacked) no canto superior esquerdo e selecione a pasta raiz `site_monitor`.
-   - SE JÁ ESTIVER INSTALADA (ATUALIZAÇÃO): Localize o cartão do SC Monitor na 
-     lista de extensões e clique no ícone de atualizar (↻) localizado no próprio cartão.
+3. Escolha como instalar ou atualizar:
+   - PRIMEIRA INSTALAÇÃO: clique em "Carregar sem compactação" (Load unpacked)
+     e selecione a pasta raiz do projeto, onde `manifest.json` está diretamente.
 
-4. Abra a página da transmissão no Stripchat e clique no ícone 📊. Se a extensão
-   tiver sido atualizada com a sala já aberta, abrir o popup da extensão tenta
-   reconectar o painel automaticamente, sem recarregar a página.
+   - ATUALIZAR SEM DESINSTALAR (recomendado): mantenha a extensão instalada e
+     atualize os arquivos na mesma pasta que já está carregada no navegador.
+     Se clonou o repositório, abra um terminal nessa pasta e execute `git pull`.
+     Se baixou um ZIP, extraia a versão nova e copie/substitua os arquivos na
+     pasta antiga, sem criar uma pasta aninhada nem mudar o caminho carregado.
+     Depois, em `chrome://extensions/`, clique no ícone de atualizar (↻) do
+     SC Monitor e recarregue as abas do Stripchat. Não clique em Remover: assim
+     a extensão mantém a mesma identidade e seus dados locais.
+
+   - ATUALIZAR DESINSTALANDO: antes de remover a extensão, exporte um backup
+     completo em JSON pelo painel ou pela página de relatórios e guarde o
+     arquivo fora do navegador. Em `chrome://extensions/`, remova o SC Monitor.
+     Depois, carregue a versão nova com "Carregar sem compactação", selecionando
+     a pasta raiz que contém `manifest.json`, e importe o backup. Desinstalar
+     pode apagar os dados locais; sem backup, não conte com a possibilidade de
+     recuperá-los.
+
+4. Abra a página da transmissão no Stripchat e clique no ícone 📊. Se atualizou
+   com a sala já aberta, abrir o popup tenta reconectar o painel; recarregar a
+   aba também garante que o Stripchat carregue o código atualizado.
 
 
 Habilitar uso em Janelas Anônimas (Opcional):

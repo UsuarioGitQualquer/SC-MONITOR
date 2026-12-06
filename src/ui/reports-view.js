@@ -806,6 +806,13 @@ export function formatReportDuration(totalSeconds) {
     .join(":");
 }
 
+function formatCompactReportDuration(totalSeconds) {
+  const total = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}m ${seconds}s`;
+}
+
 function formatTimeBucketRange(label, stepMinutes) {
   const match = String(label || "").match(/^(\d{1,2})(?::(\d{2})|h)$/i);
   if (!match) return String(label || "");
@@ -917,6 +924,7 @@ function buildSafetyTables({
   suspectRows = [],
   behavioralRows = [],
   userClassifications = {},
+  leakPresenceHtml = "",
   mutedRows = [],
   mutedLogRows = [],
   moderationLogCount = 0,
@@ -964,7 +972,7 @@ function buildSafetyTables({
       ${classificationOptions(selected)}
     </select>
   `;
-  const behavioralHtml = behavioralRows.length
+  const behavioralHtml = behavioralRows.length || leakPresenceHtml
     ? `
       <section class="report-card">
         <h2>Comportamento atípico — usuários fora das contas cinzas</h2>
@@ -972,7 +980,7 @@ function buildSafetyTables({
         <div class="report-table-wrap">
           <table>
             <thead><tr><th>Usuário</th><th>Liga</th><th style="text-align:right;">Tempo</th><th>Sinais</th><th style="text-align:right;">Dias</th><th style="text-align:right;">Pontuação</th>${enableUserClassificationEdit ? "<th>Classificação</th>" : ""}</tr></thead>
-            <tbody>${behavioralRows.slice(0, 50).map((user) => {
+            <tbody>${behavioralRows.length ? behavioralRows.slice(0, 50).map((user) => {
               const classification = getUserClassification(userClassifications, user.username);
               return `
                 <tr>
@@ -987,9 +995,10 @@ function buildSafetyTables({
                     : ""}
                 </tr>
               `;
-            }).join("")}</tbody>
+            }).join("") : `<tr><td colspan="${enableUserClassificationEdit ? 7 : 6}" class="empty-cell">Nenhum usuário com comportamento atípico registrado no período.</td></tr>`}</tbody>
           </table>
         </div>
+        ${leakPresenceHtml}
       </section>
     `
     : "";
@@ -1702,6 +1711,9 @@ export function buildPeriodAdditionalMetricsHtml(
     ...summary,
     behavioralRows: summary.behavioralRows || [],
     userClassifications: summary.userClassifications,
+    leakPresenceHtml: Array.isArray(summary.leakFlaggedDays) && summary.leakFlaggedDays.length
+      ? buildLeakPresencePeriodHtml(summary, true)
+      : "",
     modelId: summary.modelId,
     enableUserClassificationEdit,
     enableSuspectRemoval,
@@ -1775,34 +1787,16 @@ function buildLeakDayCard(report, daily) {
         : user.isListed
           ? "Presente"
           : "—";
-      const hasDailyTime = user.dailyTimeSpent !== undefined &&
-        user.dailyTimeSpent !== null &&
-        Number.isFinite(Number(user.dailyTimeSpent));
-      const todayDateKey = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Sao_Paulo",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(new Date());
-      const liveVisitStart = Number(user.currentVisitStart) || enteredAt;
-      const dayStart = Date.parse(`${dateKey}T00:00:00-03:00`);
-      const liveVisitSeconds = report?.dateKey === todayDateKey &&
-        user.isListed &&
-        liveVisitStart > 0 &&
-        Number.isFinite(dayStart)
-        ? Math.max(0, Math.floor(
-          (Date.now() - Math.max(liveVisitStart, dayStart)) / 1000,
-        ))
-        : 0;
-      const durationSeconds = Math.max(0, Number(user.dailyTimeSpent) || 0) +
-        liveVisitSeconds;
-      const durationLabel = hasDailyTime && durationSeconds > 0
-        ? formatReportDuration(durationSeconds)
-        : "—";
       const visitCountLabel = user.dailyVisitCount !== undefined &&
         user.dailyVisitCount !== null &&
         Number.isFinite(Number(user.dailyVisitCount))
         ? `${Math.max(0, Number(user.dailyVisitCount) || 0)}x`
+        : "—";
+      const hasDailyTimeSpent = user.dailyTimeSpent !== undefined &&
+        user.dailyTimeSpent !== null &&
+        Number.isFinite(Number(user.dailyTimeSpent));
+      const seenLabel = hasDailyTimeSpent
+        ? `<strong>${formatCompactReportDuration(user.dailyTimeSpent)}</strong>`
         : "—";
       const leagueLabel = league
         ? `${clean(league)}${level > 0 ? ` · Nv. ${level}` : ""}`
@@ -1815,7 +1809,7 @@ function buildLeakDayCard(report, daily) {
           <td>${leagueLabel}</td>
           <td>${enteredLabel}</td>
           <td>${endedLabel}</td>
-          <td>${durationLabel}</td>
+          <td style="font-size:11px;line-height:1.3;">${seenLabel}</td>
           <td style="text-align:right;">${visitCountLabel}</td>
           <td style="text-align:right;">${Math.max(0, Number(user.tokens) || 0)} tk</td>
           <td style="text-align:right;">${Math.max(0, Number(user.tips) || 0)}</td>
@@ -1829,7 +1823,7 @@ function buildLeakDayCard(report, daily) {
       <h2>Dia marcado por vazamento</h2>
       <p><strong>${flagged ? "Dia marcado" : "Dia não marcado"}</strong></p>
       <small>Esta marcação identifica usuários presentes no dia; não indica autores do vazamento.</small>
-      <small>Tempo e visitas são do dia; históricos sem esses dados registrados aparecem como —.</small>
+      <small>Visitas são do dia; históricos sem esses dados registrados aparecem como —.</small>
       ${modelId && dateKey
         ? `<div style="margin-top:10px;">
             <button type="button" class="report-toggle-leak-day ${flagged ? "secondary" : "primary"}"
@@ -2509,16 +2503,15 @@ function buildLeagueEngagementHtml(rows = []) {
   `;
 }
 
-function buildLeakPresencePeriodHtml(summary) {
+function buildLeakPresencePeriodHtml(summary, nested = false) {
   const days = Array.isArray(summary?.leakFlaggedDays) ? summary.leakFlaggedDays : [];
   const users = Array.isArray(summary?.leakPresenceUsers) ? summary.leakPresenceUsers : [];
   const classifications = summary?.userClassifications || {};
   if (days.length === 0) {
     return `
-      <section class="report-card">
-        <h2>Usuários presentes em dias com incidente</h2>
-        <p>Nenhum dia com incidente neste período.</p>
-      </section>
+      ${nested
+        ? `<div style="margin-top:14px;"><h3>Usuários presentes em dias com incidente</h3><p>Nenhum dia com incidente neste período.</p></div>`
+        : `<section class="report-card"><h2>Usuários presentes em dias com incidente</h2><p>Nenhum dia com incidente neste período.</p></section>`}
     `;
   }
   const dayLabels = days
@@ -2584,10 +2577,17 @@ function buildLeakPresencePeriodHtml(summary) {
       : user.isListed ? "Presente" : "—";
     const visitCountLabel = user.visitCountDaysRecorded === user.markedDays.length
       ? `${Math.max(0, Number(user.markedDayVisitCount) || 0)}x`
-      : "—";
-    const durationLabel = user.timeDaysRecorded === user.markedDays.length &&
-      Number(user.markedDayTimeSpent) > 0
-      ? formatReportDuration(Math.max(0, Number(user.markedDayTimeSpent) || 0))
+      : `${Math.max(0, Number(user.visitCount) || 0)}x`;
+    const totalSeconds = Math.max(
+      0,
+      Number(user.markedDayTimeSpent) || 0,
+    );
+    const visits = Math.max(
+      0,
+      Number(user.markedDayVisitCount) || Number(user.visitCount) || 0,
+    );
+    const seenLabel = totalSeconds > 0
+      ? `<strong>${formatCompactReportDuration(totalSeconds)}</strong>`
       : "—";
     return `
       <tr>
@@ -2596,7 +2596,7 @@ function buildLeakPresencePeriodHtml(summary) {
         <td>${leagueLabel}</td>
         <td>${enteredLabel}</td>
         <td>${endedLabel}</td>
-        <td>${durationLabel}</td>
+        <td style="font-size:11px;line-height:1.3;">${seenLabel}</td>
         <td style="text-align:right;">${visitCountLabel}</td>
         <td>${clean(markedDays)}</td>
         <td${unmarkedPresenceTitle ? ` title="${unmarkedPresenceTitle}"` : ""}>${clean(unmarkedPresenceLabel)}</td>
@@ -2607,19 +2607,19 @@ function buildLeakPresencePeriodHtml(summary) {
     `;
   }).join("");
   return `
-    <section class="report-card">
-      <h2>Usuários presentes em dias com incidente</h2>
+    ${nested ? `<div style="margin-top:14px;">` : `<section class="report-card">`}
+      ${nested ? `<h3>Usuários presentes em dias com incidente</h3>` : `<h2>Usuários presentes em dias com incidente</h2>`}
       <p><strong>${days.length} dia(s) com incidente:</strong> ${dayLabels}</p>
       ${dayNotes ? `<ul class="report-leak-note-list">${dayNotes}</ul>` : ""}
       <small>Lista de presença registrada; não identifica autores do vazamento.</small>
-      <small>Tempo e visitas somam apenas os dias com esses dados registrados.</small>
+      <small>Visitas somam apenas os dias com esses dados registrados.</small>
       <div class="report-table-wrap" style="margin-top:10px;">
         <table>
           <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Tempo nos dias</th><th style="text-align:right;">Visitas nos dias</th><th>Dias presentes</th><th>Esteve em dia sem incidente?</th><th style="text-align:right;">Dias em comum</th><th style="text-align:right;">Tokens máximos</th><th style="text-align:right;">Mensagens máximas</th></tr></thead>
           <tbody>${rows || `<tr><td colspan="12" class="empty-cell">Nenhum usuário registrado nos dias com incidente.</td></tr>`}</tbody>
         </table>
       </div>
-    </section>
+    ${nested ? `</div>` : `</section>`}
   `;
 }
 
@@ -3365,7 +3365,6 @@ export function buildPeriodReportHtml(
     )}
     ${buildEngagementTableHtml(summary)}
     ${buildLeagueEngagementHtml(summary.leagueEngagementRows)}
-    ${buildLeakPresencePeriodHtml(summary)}
     ${buildGoalShowTimelineHtml(summary)}
 
     <section class="report-card">

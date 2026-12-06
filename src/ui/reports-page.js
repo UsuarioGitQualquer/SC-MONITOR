@@ -1010,6 +1010,18 @@ async function renderPeriodReport(modelId) {
   const allComparisonDateKeys = comparePeriods
     ? listPeriodReportDateKeys(comparisonStart, comparisonEnd)
     : [];
+  const previousDateKey = (dateKey) => {
+    const date = dateKeyToUtcDate(dateKey);
+    date.setUTCDate(date.getUTCDate() - 1);
+    return date.toISOString().slice(0, 10);
+  };
+  const presenceHistoryDateKeys = [
+    previousDateKey(start),
+    ...allDateKeys,
+  ];
+  const comparisonPresenceHistoryDateKeys = comparePeriods
+    ? [previousDateKey(comparisonStart), ...allComparisonDateKeys]
+    : [];
   let dateKeys = [...allDateKeys];
   let comparisonDateKeys = [...allComparisonDateKeys];
   const entryForDate = new Map(modelEntries.map((entry) => [entry.dateKey, entry]));
@@ -1026,6 +1038,8 @@ async function renderPeriodReport(modelId) {
   const keysToRead = Array.from(new Set([
     ...dateKeys.flatMap(keysForDateA),
     ...comparisonDateKeys.flatMap(keysForDateB),
+    ...presenceHistoryDateKeys.slice(0, 1).flatMap(keysForDateA),
+    ...comparisonPresenceHistoryDateKeys.slice(0, 1).flatMap(keysForDateB),
   ]));
   const modelSnapshotKeys = Array.from(new Set([
     modelId,
@@ -1041,10 +1055,20 @@ async function renderPeriodReport(modelId) {
     dateKey,
     mergeDailyReportBuckets(keysForDateA(dateKey).map((key) => result[key])),
   ]));
+  const presenceBaselineDate = presenceHistoryDateKeys[0];
+  dailyByDate[presenceBaselineDate] = mergeDailyReportBuckets(
+    keysForDateA(presenceBaselineDate).map((key) => result[key]),
+  );
   const comparisonDailyByDate = Object.fromEntries(comparisonDateKeys.map((dateKey) => [
     dateKey,
     mergeDailyReportBuckets(keysForDateB(dateKey).map((key) => result[key])),
   ]));
+  if (comparePeriods) {
+    const comparisonBaselineDate = comparisonPresenceHistoryDateKeys[0];
+    comparisonDailyByDate[comparisonBaselineDate] = mergeDailyReportBuckets(
+      keysForDateB(comparisonBaselineDate).map((key) => result[key]),
+    );
+  }
   if (elements.leakOnly.getAttribute("aria-pressed") === "true") {
     dateKeys = dateKeys.filter((dateKey) =>
       dailyByDate[dateKey]?.leakFlagged === true);
@@ -1058,6 +1082,7 @@ async function renderPeriodReport(modelId) {
     end,
     dateKeys,
     allDateKeys,
+    presenceHistoryDateKeys,
     dailyByDate,
     granularity: elements.periodGranularity.value,
   });
@@ -1070,6 +1095,7 @@ async function renderPeriodReport(modelId) {
       end: comparisonEnd,
       dateKeys: comparisonDateKeys,
       allDateKeys: allComparisonDateKeys,
+      presenceHistoryDateKeys: comparisonPresenceHistoryDateKeys,
       dailyByDate: comparisonDailyByDate,
       granularity: elements.periodGranularity.value,
     })

@@ -21,6 +21,37 @@ import {
   mergeDailyReportBuckets,
 } from "../src/ui/report-data.js";
 
+test("derives daily time and visits from cumulative backup snapshots", () => {
+  const dailyByDate = {
+    "2026-12-02": {
+      topUsersSnapshot: [
+        { name: "Usuário A", totalTimeSpent: 124324, visitCount: 66, lastSeenDate: "2026-12-02" },
+      ],
+    },
+    "2026-12-03": {
+      leakFlagged: true,
+      topUsersSnapshot: [
+        { name: "Usuário A", totalTimeSpent: 210003, visitCount: 74, lastSeenDate: "2026-12-03" },
+        { name: "Usuário B", totalTimeSpent: 177133, visitCount: 63, lastSeenDate: "2026-12-03" },
+      ],
+    },
+  };
+
+  const summary = buildPeriodReportSummary({
+    modelId: "model",
+    start: "2026-12-03",
+    end: "2026-12-03",
+    dateKeys: ["2026-12-03"],
+    allDateKeys: ["2026-12-03"],
+    presenceHistoryDateKeys: ["2026-12-02", "2026-12-03"],
+    dailyByDate,
+  });
+
+  const firstUser = summary.leakPresenceUsers.find((user) => user.name === "Usuário A");
+  assert.equal(firstUser.markedDayTimeSpent, 85679);
+  assert.equal(firstUser.markedDayVisitCount, 8);
+});
+
 test("collects users present only in marked leak days", () => {
   const dateKeys = ["2026-12-04", "2026-12-05"];
   const allDateKeys = ["2026-12-03", ...dateKeys];

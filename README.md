@@ -298,9 +298,11 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      resultados de roleta registrados. Tabelas complementares apresentam lives,
      doadores, suspeitas e usuários silenciados quando há dados. O resumo diário
      também conta os shows iniciados por tipo: ticket, privado, exclusivo e em grupo.
-     O card “Dia marcado por vazamento” pode ser marcado ou desmarcado e mostra
+     O card “Dia marcado com vazamento” pode ser marcado ou desmarcado e mostra
      uma tabela ampla dos usuários presentes: classificação manual, liga/nível,
-     entrada, saída, tempo em sala, visitas, tokens, gorjetas e mensagens.
+     horários de cada entrada e saída, tempo em sala, visitas, tokens, gorjetas
+     e mensagens. No relatório por período, os horários também mostram a data.
+     Históricos anteriores ao registro desses eventos não são reconstruídos.
      Quando marcado, o card fica destacado em vermelho, sem atribuir autoria do vazamento.
 
    - No relatório por Live, o gráfico combinado mostra público e ganhos da live

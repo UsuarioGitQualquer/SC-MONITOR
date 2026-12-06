@@ -813,6 +813,28 @@ function formatCompactReportDuration(totalSeconds) {
   return `${minutes}m ${seconds}s`;
 }
 
+function formatVisitEventList(events, type, includeDate = false) {
+  const matchingEvents = (Array.isArray(events) ? events : [])
+    .filter((event) =>
+      event?.type === type && Number.isFinite(Number(event.timestamp)) && Number(event.timestamp) > 0,
+    )
+    .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+  if (!matchingEvents.length) return "";
+  return matchingEvents.map((event, index) => {
+    const timestamp = Number(event.timestamp);
+    const timeLabel = new Date(timestamp).toLocaleTimeString("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const dateKey = String(event.dateKey || "");
+    const dateLabel = includeDate && /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
+      ? `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)} `
+      : "";
+    return `<div>${index + 1}. ${dateLabel}${timeLabel}</div>`;
+  }).join("");
+}
+
 function formatTimeBucketRange(label, stepMinutes) {
   const match = String(label || "").match(/^(\d{1,2})(?::(\d{2})|h)$/i);
   if (!match) return String(label || "");
@@ -1753,6 +1775,26 @@ function buildLeakDayCard(report, daily) {
     : Array.isArray(daily?.topUsersSnapshot)
       ? daily.topUsersSnapshot
       : [];
+  const behavioralAlerts = Array.isArray(daily?.behavioralAlerts)
+    ? daily.behavioralAlerts
+    : Object.values(daily?.behavioralAlerts || {});
+  const graySuspects = Array.isArray(daily?.suspectBots)
+    ? daily.suspectBots
+    : Object.values(daily?.suspectBots || {});
+  const behavioralNames = new Set(behavioralAlerts
+    .map((alert) => String(alert?.username || "").trim().toLocaleLowerCase())
+    .filter(Boolean));
+  const graySuspectNames = new Set(graySuspects
+    .map((suspect) => String(suspect?.username || "").trim().toLocaleLowerCase())
+    .filter(Boolean));
+  const visitEventsByUser = new Map();
+  (Array.isArray(daily?.userVisitEvents) ? daily.userVisitEvents : []).forEach((event) => {
+    const key = String(event?.username || "").trim().toLocaleLowerCase();
+    if (!key) return;
+    const events = visitEventsByUser.get(key) || [];
+    events.push(event);
+    visitEventsByUser.set(key, events);
+  });
   const rows = presentUsers
     .filter((user) => String(user?.name || "").trim())
     .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt-BR"))
@@ -1766,27 +1808,11 @@ function buildLeakDayCard(report, daily) {
           : "Sem classificação";
       const league = String(user.league || "").trim();
       const level = Math.max(0, Number(user.level) || 0);
-      const enteredAt = Math.max(
-        0,
-        Number(user.lastVisitStartedAt) || Number(user.currentVisitStart) || 0,
-      );
-      const endedAt = Math.max(0, Number(user.lastVisitEndedAt) || 0);
-      const enteredLabel = enteredAt
-        ? new Date(enteredAt).toLocaleTimeString("pt-BR", {
-          timeZone: "America/Sao_Paulo",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-        : "—";
-      const endedLabel = endedAt
-        ? new Date(endedAt).toLocaleTimeString("pt-BR", {
-          timeZone: "America/Sao_Paulo",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-        : user.isListed
-          ? "Presente"
-          : "—";
+      const usernameKey = String(user.name).trim().toLocaleLowerCase();
+      const visitEvents = visitEventsByUser.get(usernameKey) || [];
+      const enteredLabel = formatVisitEventList(visitEvents, "entry") || "—";
+      const endedLabel = formatVisitEventList(visitEvents, "exit") ||
+        (user.isListed ? "Presente" : "—");
       const visitCountLabel = user.dailyVisitCount !== undefined &&
         user.dailyVisitCount !== null &&
         Number.isFinite(Number(user.dailyVisitCount))
@@ -1801,6 +1827,18 @@ function buildLeakDayCard(report, daily) {
       const leagueLabel = league
         ? `${clean(league)}${level > 0 ? ` · Nv. ${level}` : ""}`
         : "Não registrada";
+      const behaviorLabels = [];
+      if (behavioralNames.has(usernameKey)) behaviorLabels.push("Comportamento atípico");
+      if (graySuspectNames.has(usernameKey)) behaviorLabels.push("Suspeita cinza");
+      if (
+        behaviorLabels.length === 0 &&
+        /grey|gray|cinza/i.test(league)
+      ) {
+        behaviorLabels.push("Conta cinza");
+      }
+      const behaviorLabel = behaviorLabels.length
+        ? behaviorLabels.map((label) => `<div>${label}</div>`).join("")
+        : "—";
 
       return `
         <tr>
@@ -1809,6 +1847,7 @@ function buildLeakDayCard(report, daily) {
           <td>${leagueLabel}</td>
           <td>${enteredLabel}</td>
           <td>${endedLabel}</td>
+          <td>${behaviorLabel}</td>
           <td style="font-size:11px;line-height:1.3;">${seenLabel}</td>
           <td style="text-align:right;">${visitCountLabel}</td>
           <td style="text-align:right;">${Math.max(0, Number(user.tokens) || 0)} tk</td>
@@ -1820,7 +1859,7 @@ function buildLeakDayCard(report, daily) {
 
   return `
     <section class="report-card report-card--king report-card--leak${flagged ? " report-card--leak-marked" : ""}">
-      <h2>Dia marcado por vazamento</h2>
+      <h2>Dia marcado com vazamento</h2>
       <p><strong>${flagged ? "Dia marcado" : "Dia não marcado"}</strong></p>
       <small>Esta marcação identifica usuários presentes no dia; não indica autores do vazamento.</small>
       <small>Visitas são do dia; históricos sem esses dados registrados aparecem como —.</small>
@@ -1847,7 +1886,7 @@ function buildLeakDayCard(report, daily) {
       ${rows
         ? `<div class="report-table-wrap" style="margin-top:10px;">
             <table>
-              <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Tempo no dia</th><th style="text-align:right;">Visitas no dia</th><th style="text-align:right;">Tokens</th><th style="text-align:right;">Gorjetas</th><th style="text-align:right;">Mensagens</th></tr></thead>
+              <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Alertas</th><th>Tempo no dia</th><th style="text-align:right;">Visitas no dia</th><th style="text-align:right;">Tokens</th><th style="text-align:right;">Gorjetas</th><th style="text-align:right;">Mensagens</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>
           </div>`
@@ -2559,22 +2598,32 @@ function buildLeakPresencePeriodHtml(summary, nested = false) {
     const leagueLabel = league
       ? `${clean(league)}${level > 0 ? ` · Nv. ${level}` : ""}`
       : "Não registrada";
-    const enteredAt = Math.max(0, Number(user.lastVisitStartedAt) || 0);
-    const endedAt = Math.max(0, Number(user.lastVisitEndedAt) || 0);
-    const enteredLabel = enteredAt
-      ? new Date(enteredAt).toLocaleTimeString("pt-BR", {
-        timeZone: "America/Sao_Paulo",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+    const behaviorLabels = [];
+    const behavioralAlertDays = Array.isArray(user.behavioralAlertDays)
+      ? user.behavioralAlertDays
+      : [];
+    const graySuspectDays = Array.isArray(user.graySuspectDays)
+      ? user.graySuspectDays
+      : [];
+    if (behavioralAlertDays.length) {
+      behaviorLabels.push(`Comportamento atípico (${behavioralAlertDays.length} dia(s))`);
+    }
+    if (graySuspectDays.length) {
+      behaviorLabels.push(`Suspeita cinza (${graySuspectDays.length} dia(s))`);
+    }
+    if (
+      behaviorLabels.length === 0 &&
+      /grey|gray|cinza/i.test(league)
+    ) {
+      behaviorLabels.push("Conta cinza");
+    }
+    const behaviorLabel = behaviorLabels.length
+      ? behaviorLabels.map((label) => `<div>${label}</div>`).join("")
       : "—";
-    const endedLabel = endedAt
-      ? new Date(endedAt).toLocaleTimeString("pt-BR", {
-        timeZone: "America/Sao_Paulo",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-      : user.isListed ? "Presente" : "—";
+    const visitEvents = Array.isArray(user.visitEvents) ? user.visitEvents : [];
+    const enteredLabel = formatVisitEventList(visitEvents, "entry", true) || "—";
+    const endedLabel = formatVisitEventList(visitEvents, "exit", true) ||
+      (user.isListed ? "Presente" : "—");
     const visitCountLabel = user.visitCountDaysRecorded === user.markedDays.length
       ? `${Math.max(0, Number(user.markedDayVisitCount) || 0)}x`
       : `${Math.max(0, Number(user.visitCount) || 0)}x`;
@@ -2596,6 +2645,7 @@ function buildLeakPresencePeriodHtml(summary, nested = false) {
         <td>${leagueLabel}</td>
         <td>${enteredLabel}</td>
         <td>${endedLabel}</td>
+        <td>${behaviorLabel}</td>
         <td style="font-size:11px;line-height:1.3;">${seenLabel}</td>
         <td style="text-align:right;">${visitCountLabel}</td>
         <td>${clean(markedDays)}</td>
@@ -2615,8 +2665,8 @@ function buildLeakPresencePeriodHtml(summary, nested = false) {
       <small>Visitas somam apenas os dias com esses dados registrados.</small>
       <div class="report-table-wrap" style="margin-top:10px;">
         <table>
-          <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Tempo nos dias</th><th style="text-align:right;">Visitas nos dias</th><th>Dias presentes</th><th>Esteve em dia sem incidente?</th><th style="text-align:right;">Dias em comum</th><th style="text-align:right;">Tokens máximos</th><th style="text-align:right;">Mensagens máximas</th></tr></thead>
-          <tbody>${rows || `<tr><td colspan="12" class="empty-cell">Nenhum usuário registrado nos dias com incidente.</td></tr>`}</tbody>
+          <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Alertas</th><th>Tempo nos dias</th><th style="text-align:right;">Visitas nos dias</th><th>Dias presentes</th><th>Esteve em dia sem incidente?</th><th style="text-align:right;">Dias em comum</th><th style="text-align:right;">Tokens máximos</th><th style="text-align:right;">Mensagens máximas</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="13" class="empty-cell">Nenhum usuário registrado nos dias com incidente.</td></tr>`}</tbody>
         </table>
       </div>
     ${nested ? `</div>` : `</section>`}

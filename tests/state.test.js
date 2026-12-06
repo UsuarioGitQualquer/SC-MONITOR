@@ -5,10 +5,42 @@ import {
   ensureDailyBucket,
   localDateKey,
   recordMinuteMetric,
+  recordUserVisitEvent,
   startOrTouchLiveSegment,
   state,
   trimCapturedEvents,
 } from "../src/core/state.js";
+
+test("records each user entry and exit once in the matching daily bucket", () => {
+  const previousDailyBuckets = state.dailyBuckets;
+  const previousDailyKey = state.dailyKey;
+  const entryAt = Date.parse("2026-12-03T20:10:00-03:00");
+  const firstExitAt = Date.parse("2026-12-03T20:25:00-03:00");
+  const secondEntryAt = Date.parse("2026-12-03T20:40:00-03:00");
+  const secondExitAt = Date.parse("2026-12-03T21:00:00-03:00");
+  state.dailyBuckets = {};
+  state.dailyKey = "2026-12-02";
+
+  try {
+    recordUserVisitEvent("User A", "entry", entryAt);
+    recordUserVisitEvent("User A", "entry", entryAt);
+    recordUserVisitEvent("User A", "exit", firstExitAt);
+    recordUserVisitEvent("User A", "entry", secondEntryAt);
+    recordUserVisitEvent("User A", "exit", secondExitAt);
+
+    const bucket = state.dailyBuckets["2026-12-03"];
+    assert.deepEqual(bucket.userVisitEvents.map(({ type, timestamp }) => [type, timestamp]), [
+      ["entry", entryAt],
+      ["exit", firstExitAt],
+      ["entry", secondEntryAt],
+      ["exit", secondExitAt],
+    ]);
+    assert.equal(state.dailyKey, "2026-12-02");
+  } finally {
+    state.dailyBuckets = previousDailyBuckets;
+    state.dailyKey = previousDailyKey;
+  }
+});
 
 test("records users with tokens in minute buckets", () => {
   const now = new Date();

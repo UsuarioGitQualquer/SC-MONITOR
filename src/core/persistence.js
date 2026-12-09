@@ -6,6 +6,8 @@ import {
   formatDateBrFromKey,
   getAudienceBreakdown,
   getDailyStorageKey,
+  getDailyBucketTokenTotal,
+  getLiveSegmentTokenTotal,
   localDateKey,
   state,
   trimCapturedEvents,
@@ -681,7 +683,7 @@ export function saveDailyStats(
           currentSegment?.tokensStartBaseline !== undefined &&
           currentSegment?.tokensStartBaseline !== null;
         if (hasSegmentTokenBaseline) {
-          daily.sessions[sessionId] = Math.max(0, Number(currentSegment.tokens) || 0);
+          daily.sessions[sessionId] = getLiveSegmentTokenTotal(currentSegment);
         } else {
           const sessionStartBaseline =
             Number(source._sessionTokensStart) || Number(source.dailyTokenBaseline) || 0;
@@ -689,25 +691,29 @@ export function saveDailyStats(
           daily.sessions[sessionId] = Math.max(
             Number(daily.sessions[sessionId]) || 0,
             sessionTokens,
+            getLiveSegmentTokenTotal(currentSegment),
           );
         }
         const dayDeltaTokens = Math.max(0, currentGlobalTokens - daily.dayStartTokens);
+        const minuteTokens = Object.values(daily.minuteBuckets).reduce(
+          (sum, minute) => sum + (Number(minute?.tokens) || 0),
+          0,
+        );
         const liveSessionTokenTotal = Object.values(daily.liveSessions || {}).reduce(
-          (sum, session) => sum + Math.max(0, Number(session?.tokens) || 0),
+          (sum, session) => sum + getLiveSegmentTokenTotal(session),
           0,
         );
         daily.dailyTokens = Math.max(
           Number(existingBucket.dailyTokens) || 0,
           Number(daily.totalTokensDay) || 0,
           dayDeltaTokens,
+          minuteTokens,
           liveSessionTokenTotal,
+          getDailyBucketTokenTotal(existingBucket, currentGlobalTokens),
+          getDailyBucketTokenTotal(daily, currentGlobalTokens),
         );
         daily.totalTokensDay = daily.dailyTokens;
 
-        const minuteTokens = Object.values(daily.minuteBuckets).reduce(
-          (sum, minute) => sum + (Number(minute?.tokens) || 0),
-          0,
-        );
         if (daily.totalTokensDay > minuteTokens) {
           const missingTokens = Math.round(daily.totalTokensDay - minuteTokens);
           const currentMinute = getHourMinuteSp(nowSp);
@@ -866,10 +872,14 @@ export function saveDailyStats(
           if (!String(daily.leakNote || "").trim()) {
             daily.leakNote = String(existingBucket.leakNote || "").slice(0, 2000);
           }
+          if (!String(daily.leakSite || "").trim()) {
+            daily.leakSite = String(existingBucket.leakSite || "").slice(0, 120);
+          }
         } else if (daily.leakFlagged !== true) {
           daily.leakFlagged = false;
           daily.leakFlaggedAt = 0;
           daily.leakNote = String(existingBucket.leakNote || daily.leakNote || "").slice(0, 2000);
+          daily.leakSite = String(existingBucket.leakSite || daily.leakSite || "").slice(0, 120);
         }
         daily.topUsersSnapshot = Object.values(source.users || {})
           .filter((user) => user && String(user.name || "").trim())

@@ -965,7 +965,7 @@ function buildSafetyTables({
 }) {
   const suspectHtml = suspectRows.length
     ? `
-      <section class="report-card">
+      <section class="report-card report-card--suspects">
         <h2>Suspeitas de bots ${scope}</h2>
         <div class="report-table-wrap">
           <table>
@@ -994,15 +994,15 @@ function buildSafetyTables({
       ${classificationOptions(selected)}
     </select>
   `;
-  const behavioralHtml = behavioralRows.length || leakPresenceHtml
+  const behavioralHtml = behavioralRows.length
     ? `
-      <section class="report-card">
+      <section class="report-card report-card--behavior">
         <h2>Comportamento atípico — usuários fora das contas cinzas</h2>
         <p>Heurística de presença prolongada sem mensagens ou tokens, nome genérico/numérico e entradas ou saídas sincronizadas. É um sinal para revisão; não comprova gravação de tela.</p>
         <div class="report-table-wrap">
           <table>
             <thead><tr><th>Usuário</th><th>Liga</th><th style="text-align:right;">Tempo</th><th>Sinais</th><th style="text-align:right;">Dias</th><th style="text-align:right;">Pontuação</th>${enableUserClassificationEdit ? "<th>Classificação</th>" : ""}</tr></thead>
-            <tbody>${behavioralRows.length ? behavioralRows.slice(0, 50).map((user) => {
+            <tbody>${behavioralRows.slice(0, 50).map((user) => {
               const classification = getUserClassification(userClassifications, user.username);
               return `
                 <tr>
@@ -1017,18 +1017,18 @@ function buildSafetyTables({
                     : ""}
                 </tr>
               `;
-            }).join("") : `<tr><td colspan="${enableUserClassificationEdit ? 7 : 6}" class="empty-cell">Nenhum usuário com comportamento atípico registrado no período.</td></tr>`}</tbody>
+            }).join("")}</tbody>
           </table>
         </div>
-        ${leakPresenceHtml}
       </section>
     `
     : "";
   const classificationEntries = getUserClassificationEntries(userClassifications);
   const classificationHtml = enableUserClassificationEdit || classificationEntries.length
     ? `
-      <section class="report-card">
-        <h2>Whitelist e blacklist</h2>
+      <section class="report-card report-card--classifications">
+        <h2>Classificações manuais</h2>
+        <p><strong>Whitelist e blacklist</strong></p>
         <p>Marcações manuais para organização e revisão; não indicam nem comprovam gravação.</p>
         ${enableUserClassificationEdit ? `
           <form data-user-classification-form data-model-id="${escapeAttribute(modelId)}" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
@@ -1269,8 +1269,9 @@ function buildSafetyTables({
     : "";
   const mutedHtml = displayedMutedRows.length || moderationLogCount > 0 || moderationLogs.length > 0
     ? `
-      <section class="report-card">
-        <h2>Usu\u00e1rios silenciados</h2>
+      <section class="report-card report-card--moderation">
+        <h2>Silenciamentos e moderação</h2>
+        <p>Usuários silenciados, origem da ação e registros relacionados.</p>
         ${moderationSummary}
         ${mutedHistoryLimitNote}
         ${mutedRowsHtml}
@@ -1279,7 +1280,7 @@ function buildSafetyTables({
       </section>
     `
     : "";
-  return `${suspectHtml}${behavioralHtml}${classificationHtml}${mutedHtml}`;
+  return `${suspectHtml}${behavioralHtml}${leakPresenceHtml}${classificationHtml}${mutedHtml}`;
 }
 
 export function buildDailyAdditionalMetricsHtml(
@@ -1404,7 +1405,7 @@ export function buildDailyAdditionalMetricsHtml(
   );
   const safetySection = buildReportChartGroup(
     "Segurança",
-    "Suspeitas, comportamento atípico e classificações manuais de usuários.",
+    "Indicadores, usuários para revisar, incidentes, listas e moderação.",
     "moderation",
     [safetyTables],
   );
@@ -1668,7 +1669,7 @@ export function buildSessionReportHtml({
     </div>
     ${buildReportChartGroup(
       "Segurança",
-      "Suspeitas, comportamento atípico e classificações manuais de usuários.",
+      "Indicadores, usuários para revisar, incidentes, listas e moderação.",
       "moderation",
       [buildSafetyTables({
         modelId,
@@ -1733,8 +1734,10 @@ export function buildPeriodAdditionalMetricsHtml(
     ...summary,
     behavioralRows: summary.behavioralRows || [],
     userClassifications: summary.userClassifications,
-    leakPresenceHtml: Array.isArray(summary.leakFlaggedDays) && summary.leakFlaggedDays.length
-      ? buildLeakPresencePeriodHtml(summary, true)
+    leakPresenceHtml: (
+      Array.isArray(summary.leakFlaggedDays) && summary.leakFlaggedDays.length
+    ) || summary.leakSiteOptions?.length
+      ? buildLeakPresencePeriodHtml(summary)
       : "",
     modelId: summary.modelId,
     enableUserClassificationEdit,
@@ -1757,7 +1760,7 @@ export function buildPeriodAdditionalMetricsHtml(
     )}
     ${buildReportChartGroup(
       "Segurança",
-      "Suspeitas, comportamento atípico, classificações manuais e moderação.",
+      "Indicadores, usuários para revisar, incidentes, listas e moderação.",
       "moderation",
       [safetyCharts, safetyTables],
     )}
@@ -1769,6 +1772,7 @@ function buildLeakDayCard(report, daily) {
   const dateKey = escapeAttribute(report?.dateKey || "");
   const flagged = daily?.leakFlagged === true;
   const leakNote = String(daily?.leakNote || "").slice(0, 2000);
+  const leakSite = String(daily?.leakSite || "").slice(0, 120);
   const classifications = report?.userClassifications || {};
   const presentUsers = Array.isArray(daily?.presentUsersSnapshot)
     ? daily.presentUsersSnapshot
@@ -1873,6 +1877,11 @@ function buildLeakDayCard(report, daily) {
         : ""}
       ${flagged && modelId && dateKey
         ? `<div class="report-leak-note">
+            <label for="report-leak-site">Site</label>
+            <input id="report-leak-site" class="report-leak-note__input report-leak-note__site"
+              data-leak-site maxlength="120" value="${clean(leakSite)}"
+              placeholder="Ex.: Onscreens" aria-describedby="report-leak-site-help">
+            <small id="report-leak-site-help">Informe o site associado a este dia (opcional).</small>
             <label for="report-leak-note">Observações</label>
             <textarea id="report-leak-note" class="report-leak-note__input"
               data-leak-note maxlength="2000"
@@ -1880,11 +1889,11 @@ function buildLeakDayCard(report, daily) {
               aria-describedby="report-leak-note-help">${clean(leakNote)}</textarea>
             <small id="report-leak-note-help">Até 2.000 caracteres. A observação é salva neste dia marcado.</small>
             <button type="button" class="secondary report-save-leak-note"
-              data-model-id="${modelId}" data-date-key="${dateKey}">Salvar observação</button>
+              data-model-id="${modelId}" data-date-key="${dateKey}">Salvar site e observação</button>
           </div>`
         : ""}
       ${rows
-        ? `<div class="report-table-wrap" style="margin-top:10px;">
+        ? `<div class="report-table-wrap report-leak-table-wrap" style="margin-top:10px;height:320px;resize:vertical;">
             <table>
               <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Alertas</th><th>Tempo no dia</th><th style="text-align:right;">Visitas no dia</th><th style="text-align:right;">Tokens</th><th style="text-align:right;">Gorjetas</th><th style="text-align:right;">Mensagens</th></tr></thead>
               <tbody>${rows}</tbody>
@@ -2542,22 +2551,44 @@ function buildLeagueEngagementHtml(rows = []) {
   `;
 }
 
-function buildLeakPresencePeriodHtml(summary, nested = false) {
+function buildLeakPresencePeriodHtml(summary) {
   const days = Array.isArray(summary?.leakFlaggedDays) ? summary.leakFlaggedDays : [];
   const users = Array.isArray(summary?.leakPresenceUsers) ? summary.leakPresenceUsers : [];
   const classifications = summary?.userClassifications || {};
+  const siteOptions = Array.isArray(summary?.leakSiteOptions)
+    ? summary.leakSiteOptions
+    : [];
+  const selectedSite = String(summary?.selectedLeakSite || "");
+  const siteFilter = siteOptions.length
+    ? `<label class="report-leak-site-filter">
+        <span>Filtrar por site</span>
+        <select data-leak-site-filter aria-label="Filtrar por site">
+          <option value="">Todos os sites</option>
+          ${siteOptions.map((site) => `<option value="${escapeAttribute(site)}"${site === selectedSite ? " selected" : ""}>${clean(site)}</option>`).join("")}
+        </select>
+      </label>`
+    : "";
   if (days.length === 0) {
+    const emptyMessage = selectedSite
+      ? "Nenhum dia marcado para este site neste período."
+      : "Nenhum dia com incidente neste período.";
     return `
-      ${nested
-        ? `<div style="margin-top:14px;"><h3>Usuários presentes em dias com incidente</h3><p>Nenhum dia com incidente neste período.</p></div>`
-        : `<section class="report-card"><h2>Usuários presentes em dias com incidente</h2><p>Nenhum dia com incidente neste período.</p></section>`}
+      <section class="report-card report-card--incident-presence">
+        <h2>Usuários presentes em dias com incidente</h2>
+        ${siteFilter}
+        <p>${emptyMessage}</p>
+      </section>
     `;
   }
+  const siteByDate = new Map(days.map((day) => [day.dateKey, String(day.site || "").trim()]));
   const dayLabels = days
     .sort((a, b) => b.dateKey.localeCompare(a.dateKey))
-    .map((day) => clean(day.dateKey
-      ? `${day.dateKey.slice(8, 10)}/${day.dateKey.slice(5, 7)}/${day.dateKey.slice(0, 4)}`
-      : day.label))
+    .map((day) => {
+      const dateLabel = day.dateKey
+        ? `${day.dateKey.slice(8, 10)}/${day.dateKey.slice(5, 7)}/${day.dateKey.slice(0, 4)}`
+        : day.label;
+      return clean(day.site ? `${dateLabel} (${day.site})` : dateLabel);
+    })
     .join(", ");
   const dayNotes = days
     .filter((day) => String(day.note || "").trim())
@@ -2565,7 +2596,8 @@ function buildLeakPresencePeriodHtml(summary, nested = false) {
       const dateLabel = day.dateKey
         ? `${day.dateKey.slice(8, 10)}/${day.dateKey.slice(5, 7)}/${day.dateKey.slice(0, 4)}`
         : day.label;
-      return `<li><strong>${clean(dateLabel)}:</strong> ${clean(day.note)}</li>`;
+      const siteLabel = day.site ? ` · ${clean(day.site)}` : "";
+      return `<li><strong>${clean(dateLabel)}${siteLabel}:</strong> ${clean(day.note)}</li>`;
     })
     .join("");
   const rows = users.map((user) => {
@@ -2573,6 +2605,9 @@ function buildLeakPresencePeriodHtml(summary, nested = false) {
       .sort((a, b) => b.localeCompare(a))
       .map((dateKey) => `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}/${dateKey.slice(0, 4)}`)
       .join(", ");
+    const userSites = Array.from(new Set(
+      user.markedDays.map((dateKey) => siteByDate.get(dateKey) || "").filter(Boolean),
+    )).join(", ");
     const unmarkedDays = Array.isArray(user.unmarkedDays) ? user.unmarkedDays : [];
     const unmarkedDayLabels = unmarkedDays
       .sort((a, b) => b.localeCompare(a))
@@ -2649,6 +2684,7 @@ function buildLeakPresencePeriodHtml(summary, nested = false) {
         <td style="font-size:11px;line-height:1.3;">${seenLabel}</td>
         <td style="text-align:right;">${visitCountLabel}</td>
         <td>${clean(markedDays)}</td>
+        <td>${clean(userSites || "—")}</td>
         <td${unmarkedPresenceTitle ? ` title="${unmarkedPresenceTitle}"` : ""}>${clean(unmarkedPresenceLabel)}</td>
         <td style="text-align:right;">${user.markedDays.length}</td>
         <td style="text-align:right;">${Math.max(0, Number(user.tokens) || 0)} tk</td>
@@ -2657,19 +2693,20 @@ function buildLeakPresencePeriodHtml(summary, nested = false) {
     `;
   }).join("");
   return `
-    ${nested ? `<div style="margin-top:14px;">` : `<section class="report-card">`}
-      ${nested ? `<h3>Usuários presentes em dias com incidente</h3>` : `<h2>Usuários presentes em dias com incidente</h2>`}
+    <section class="report-card report-card--incident-presence">
+      <h2>Usuários presentes em dias com incidente</h2>
+      ${siteFilter}
       <p><strong>${days.length} dia(s) com incidente:</strong> ${dayLabels}</p>
       ${dayNotes ? `<ul class="report-leak-note-list">${dayNotes}</ul>` : ""}
       <small>Lista de presença registrada; não identifica autores do vazamento.</small>
       <small>Visitas somam apenas os dias com esses dados registrados.</small>
       <div class="report-table-wrap" style="margin-top:10px;">
         <table>
-          <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Alertas</th><th>Tempo nos dias</th><th style="text-align:right;">Visitas nos dias</th><th>Dias presentes</th><th>Esteve em dia sem incidente?</th><th style="text-align:right;">Dias em comum</th><th style="text-align:right;">Tokens máximos</th><th style="text-align:right;">Mensagens máximas</th></tr></thead>
-          <tbody>${rows || `<tr><td colspan="13" class="empty-cell">Nenhum usuário registrado nos dias com incidente.</td></tr>`}</tbody>
+          <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Alertas</th><th>Tempo nos dias</th><th style="text-align:right;">Visitas nos dias</th><th>Dias presentes</th><th>Sites</th><th>Esteve em dia sem incidente?</th><th style="text-align:right;">Dias em comum</th><th style="text-align:right;">Tokens máximos</th><th style="text-align:right;">Mensagens máximas</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="14" class="empty-cell">Nenhum usuário registrado nos dias com incidente.</td></tr>`}</tbody>
         </table>
       </div>
-    ${nested ? `</div>` : `</section>`}
+    </section>
   `;
 }
 
@@ -2815,11 +2852,21 @@ export function buildPeriodReportHtml(
   const dailyAudienceBars = Array.isArray(summary.dailyAudienceBars)
     ? summary.dailyAudienceBars
     : [];
+  const maxDailyPeakViewers = dailyAudienceBars.reduce(
+    (max, bar) => Math.max(max, Math.max(0, Number(bar.peakViewers) || 0)),
+    0,
+  );
+  const maxDailyEarnings = dailyAudienceBars.reduce(
+    (max, bar) => Math.max(max, Math.max(0, Number(bar.tokens) || 0)),
+    0,
+  );
   const dailyAudienceComparisonChart = dailyAudienceBars.length > 1
     ? buildCombinedAudienceEarningsChart({
       title: "Público médio e ganhos por dia",
       subtitle: "Linha: público médio • barras: ganhos diários",
       cardClassName: "scm-cyber-card--full-row",
+      peakViewers: maxDailyPeakViewers,
+      maxEarnings: maxDailyEarnings,
       audiencePoints: dailyAudienceBars.map((bar) => ({
         label: bar.label,
         value: bar.avgViewers,

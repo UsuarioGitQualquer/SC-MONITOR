@@ -180,6 +180,7 @@ export function buildCombinedAudienceEarningsChart({
   title = "Público e ganhos",
   subtitle = "",
   peakViewers,
+  maxEarnings,
   audiencePoints = [],
   earningsBars = [],
   eventMarkers = [],
@@ -198,7 +199,7 @@ export function buildCombinedAudienceEarningsChart({
       : null;
   const peakBadgeHtml = actualPeakViewers === null
     ? ""
-    : `<span title="Maior público registrado no período" style="font-size:10px; color:#0f1024; background:#f97316; padding:3px 8px; border-radius:99px; white-space:nowrap; font-weight:700;">Pico: ${actualPeakViewers}</span>`;
+    : `<span title="Maior público registrado no período" style="font-size:10px; color:#0f1024; background:#f97316; padding:3px 8px; border-radius:99px; white-space:nowrap; font-weight:700;">Maior pico: ${actualPeakViewers}</span>`;
   const headerBadgesHtml = `
     <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px; flex-wrap:wrap;">
       <span style="font-size:10px; color:#a5b4fc; background:#222a41; padding:3px 8px; border-radius:99px;">${clean(subtitle)}</span>
@@ -247,12 +248,26 @@ export function buildCombinedAudienceEarningsChart({
     const label = normalizeLabel(event.label);
     if (!labels.includes(label)) labels.push(label);
   });
-  labels.sort();
+  labels.sort((a, b) => {
+    const dateA = a.match(/^(\d{1,2})\/(\d{1,2})$/);
+    const dateB = b.match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (dateA && dateB) {
+      const monthA = Number(dateA[2]);
+      const dayA = Number(dateA[1]);
+      const monthB = Number(dateB[2]);
+      const dayB = Number(dateB[1]);
+      return monthA !== monthB
+        ? monthA - monthB
+        : dayA - dayB;
+    }
+    return a.localeCompare(b);
+  });
 
   if (labels.length === 0) return buildCombinedAudienceEarningsChart({
     title,
     subtitle,
     peakViewers,
+    maxEarnings,
     cardClassName,
     horizontalScroll,
   });
@@ -287,7 +302,7 @@ export function buildCombinedAudienceEarningsChart({
   );
   const knownAudienceValues = audienceValues.filter((value) => value !== null);
   const maxAudience = Math.max(1, ...knownAudienceValues);
-  const maxEarnings = Math.max(1, ...earningsValues);
+  const maxEarningsValue = Math.max(1, ...earningsValues);
   const xAt = (index) => labels.length === 1
     ? padL + plotW / 2
     : padL + (index / (labels.length - 1)) * plotW;
@@ -348,14 +363,31 @@ export function buildCombinedAudienceEarningsChart({
     : Math.max(1, Math.ceil(labels.length / 7));
   const barSlot = plotW / labels.length;
   const barWidth = Math.max(6, Math.min(18, barSlot * 0.38));
+  const maxEarningsIndex = earningsValues.findIndex(
+    (value) => value > 0 && value === maxEarningsValue,
+  );
   const barsSvg = labels.map((label, index) => {
     const value = earningsValues[index];
-    const barHeight = value > 0 ? Math.max(3, (value / maxEarnings) * plotH * 0.72) : 0;
+    const barHeight = value > 0 ? Math.max(3, (value / maxEarningsValue) * plotH * 0.72) : 0;
     const x = xAt(index) - barWidth / 2;
     const y = padT + plotH - barHeight;
     const tooltip = clean(earningsMap.get(label)?.tooltip || `${label}: ${value} tk`);
+    const isMaxEarnings = index === maxEarningsIndex;
+    const maxBadgeWidth = 64;
+    const maxBadgeX = Math.max(
+      padL,
+      Math.min(width - padR - maxBadgeWidth, xAt(index) - maxBadgeWidth / 2),
+    );
+    const maxBadgeY = Math.max(padT - 8, y - 24);
+    const maxBadgeLabel = `${value.toLocaleString("pt-BR")} tk`;
     return value > 0
-      ? `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="2" fill="#60a5fa" opacity="0.68"><title>${tooltip}</title></rect>`
+      ? `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="2" fill="#60a5fa" opacity="${isMaxEarnings ? "0.96" : "0.68"}" ${isMaxEarnings ? 'stroke="#f97316" stroke-width="1.5"' : ""}><title>${tooltip}</title></rect>
+         ${isMaxEarnings ? `
+           <rect x="${maxBadgeX.toFixed(1)}" y="${maxBadgeY.toFixed(1)}" width="${maxBadgeWidth}" height="15" rx="7.5" fill="#f97316">
+             <title>${tooltip}</title>
+           </rect>
+           <text x="${(maxBadgeX + maxBadgeWidth / 2).toFixed(1)}" y="${(maxBadgeY + 10.5).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="8" font-weight="700" font-family="sans-serif">${clean(maxBadgeLabel)}</text>
+         ` : ""}`
       : "";
   }).join("");
 
@@ -739,7 +771,7 @@ export function buildInteractiveBarsSvg({
   showAllLabels = false,
   showAllValueLabels = false,
   horizontalScroll = false,
-  scrollableHeight = 122,
+  scrollableHeight = 220,
 }) {
   if (!Array.isArray(bars) || bars.length === 0) {
     return `

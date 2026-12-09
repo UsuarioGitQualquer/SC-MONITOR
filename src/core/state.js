@@ -392,7 +392,7 @@ export function startOrTouchLiveSegment(dayKey = localDateKey(), nowTs = Date.no
 
   const segmentStartBaseline = getLiveSegmentTokensStartBaseline(dayKey, seg, currentGlobalTokens);
   seg.tokens = Math.max(
-    Number(seg.tokens) || 0,
+    getLiveSegmentTokenTotal(seg),
     Math.max(0, currentGlobalTokens - segmentStartBaseline),
   );
 
@@ -426,6 +426,44 @@ function getLiveSegmentTokensStartBaseline(dayKey, segment, currentGlobalTokens)
   return baseline;
 }
 
+export function getLiveSegmentTokenTotal(segment) {
+  if (!segment || typeof segment !== "object") return 0;
+  const minuteTokens = Object.values(segment.minuteBuckets || {}).reduce(
+    (sum, minute) => sum + Math.max(0, Number(minute?.tokens) || 0),
+    0,
+  );
+  const capturedTokens = (Array.isArray(segment.capturedEvents) ? segment.capturedEvents : []).reduce(
+    (sum, event) => sum + Math.max(0, Number(event?.price ?? event?.tokens) || 0),
+    0,
+  );
+  return Math.max(0, Number(segment.tokens) || 0, minuteTokens, capturedTokens);
+}
+
+export function getDailyBucketTokenTotal(bucket, currentTotal = state.totalTokens) {
+  if (!bucket || typeof bucket !== "object") return 0;
+  const minuteTokens = Object.values(bucket.minuteBuckets || {}).reduce(
+    (sum, minute) => sum + Math.max(0, Number(minute?.tokens) || 0),
+    0,
+  );
+  const baselineDelta = Math.max(
+    0,
+    (Number(currentTotal) || 0) - (Number(bucket.dayStartTokens) || 0),
+  );
+  const storedDailyTokens = Number(bucket.dailyTokens);
+  const hasStoredDailyTokens =
+    bucket.dailyTokens !== undefined &&
+    bucket.dailyTokens !== null &&
+    Number.isFinite(storedDailyTokens);
+  return Math.max(
+    0,
+    hasStoredDailyTokens
+      ? Math.max(0, storedDailyTokens)
+      : Number(bucket.totalTokensDay) || 0,
+    baselineDelta,
+    minuteTokens,
+  );
+}
+
 export function closeLiveSegmentForDay(dayKey, endTs = Date.now(), forcedEndStr = null) {
   const bucket = state.dailyBuckets?.[dayKey];
   if (!bucket || !bucket.liveSessions) return;
@@ -446,7 +484,7 @@ export function closeLiveSegmentForDay(dayKey, endTs = Date.now(), forcedEndStr 
     currentGlobalTokens,
   );
   seg.tokens = Math.max(
-    Number(seg.tokens) || 0,
+    getLiveSegmentTokenTotal(seg),
     Math.max(0, currentGlobalTokens - segmentStartBaseline),
   );
   seg.status = "ENCERRADA";

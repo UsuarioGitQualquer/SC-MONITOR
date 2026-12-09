@@ -27,7 +27,8 @@ detección sin conexión de la versión 5.0.3 y las funciones analíticas de la 
 INFORMES Y SEGURIDAD CENTRADOS EN EL USUARIO
 
    - Los informes permiten marcar un día como asociado a un vídeo filtrado y
-     guardar observaciones. La tarjeta lista a los usuarios presentes ese día
+     guardar el sitio y las observaciones. Los informes por período permiten
+     filtrar los días marcados por sitio. La tarjeta lista a los usuarios presentes ese día
      con clasificación manual, liga/nivel, la hora de cada entrada y salida
      registrada, tiempo y visitas de ese día, tokens, propinas y mensajes. En
      los informes por período, las horas también incluyen la fecha. No se
@@ -333,8 +334,9 @@ COMPARACIONES POR DÍA DE LA SEMANA Y TRANSPARENCIA DE LAS MÉTRICAS
      neta de transmisión (tk/h). «Mayor propina» muestra el valor máximo de
      cada agrupación, no la suma de las propinas.
      El filtro «Días con incidente» puede limitar el período a días asociados
-     a filtraciones; en ese modo, el informe consolida los usuarios presentes
-     en esos días e indica si también estuvieron presentes en días sin incidente.
+     a filtraciones; «Filtrar por sitio» restringe los días marcados al sitio
+     elegido. El informe consolida los usuarios presentes en esos días e indica
+     si también estuvieron presentes en días sin incidente.
 
    - Los gráficos de audiencia incluyen picos y promedios diarios de
      espectadores, promedios por hora y promedios de usuarios listados y de

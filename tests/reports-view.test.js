@@ -226,6 +226,7 @@ test("renders rich leak-day presence details across the full card", () => {
     daily: {
       leakFlagged: true,
       leakNote: "Conferir <script>alert(1)</script>",
+      leakSite: "Onscreens <script>",
       userVisitEvents: [
         { username: "User A", type: "entry", timestamp: Date.parse("2026-11-20T21:00:00-03:00"), dateKey: "2026-11-20" },
         { username: "User A", type: "exit", timestamp: Date.parse("2026-11-20T21:15:00-03:00"), dateKey: "2026-11-20" },
@@ -253,6 +254,8 @@ test("renders rich leak-day presence details across the full card", () => {
   assert.match(html, /report-card--leak/);
   assert.match(html, /report-card--leak-marked/);
   assert.match(html, /data-leak-note maxlength="2000"/);
+  assert.match(html, /data-leak-site maxlength="120"/);
+  assert.match(html, /value="Onscreens &lt;script&gt;"/);
   assert.match(html, /Conferir &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
   assert.match(html, /Usuário<\/th><th>Classificação<\/th>/);
@@ -662,6 +665,7 @@ test("renders daily report details and escapes user content", () => {
       html.indexOf("<h2>Dia marcado com vazamento</h2"),
   );
   assert.match(html, /&lt;Doador&gt;.*120 tk.*Roleta/);
+  assert.match(html, /report-leak-table-wrap/);
 });
 
 test("includes zero-token lives in the daily average pace insight", () => {
@@ -1249,13 +1253,31 @@ test("renders period totals and weekday summaries", () => {
         },
         "2026-12-04": {
           leakFlagged: true,
+          leakSite: "Onscreens",
+          behavioralAlerts: [{
+            username: "KnownSilverUser",
+            suspicionScore: 50,
+            suspicionLevel: "Alto",
+            league: "silver",
+          }],
           presentUsersSnapshot: [{ name: "Ana" }, { name: "Bia" }],
         },
       },
     });
+    summary.leakSiteOptions = ["Onscreens"];
+    summary.selectedLeakSite = "Onscreens";
     const html = buildPeriodReportHtml(summary);
 
     assert.match(html, /Usuários presentes em dias com incidente/);
+    assert.match(html, /class="report-card report-card--incident-presence"/);
+    const behavioralCard = html.match(
+      /<section class="report-card report-card--behavior">[\s\S]*?<\/section>/,
+    )?.[0];
+    assert.ok(behavioralCard);
+    assert.doesNotMatch(behavioralCard, /Usuários presentes em dias com incidente/);
+    assert.match(html, /data-leak-site-filter/);
+    assert.match(html, /<th>Sites<\/th>/);
+    assert.match(html, /<td>Onscreens<\/td>/);
     assert.match(html, /Esteve em dia sem incidente\?/);
     assert.match(html, /Sim — 03\/12\/2026/);
     assert.match(html, />Não</);
@@ -1328,7 +1350,7 @@ test("renders period totals and weekday summaries", () => {
     assert.match(svg, /18\/11\/2026/);
   }
   const mutedSection = html.match(
-    /<section class="report-card">\s*<h2>Usuários silenciados<\/h2>[\s\S]*?<\/section>/,
+    /<section class="report-card report-card--moderation">\s*<h2>Silenciamentos e moderação<\/h2>[\s\S]*?<\/section>/,
   )?.[0];
   assert.ok(mutedSection);
   assert.match(mutedSection, /<th>Usuário<\/th><th>Por<\/th>/);

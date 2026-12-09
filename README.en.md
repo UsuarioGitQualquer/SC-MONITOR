@@ -25,7 +25,8 @@ detection improvements from 5.0.3 and the analytics introduced in 5.0.
 USER-CENTERED REPORTS AND SAFETY
 
    - Reports allow marking a day as associated with a leaked video and saving
-     notes. The card lists users present that day with manual classification,
+     its site and notes. Period reports can filter marked days by site. The
+     card lists users present that day with manual classification,
      league/level, every recorded entry and exit time, that day's time and
      visits, tokens, tips, and messages. In period reports, the times also
      include the date. Older records without event history are not reconstructed.
@@ -298,8 +299,9 @@ WEEKDAY COMPARISONS AND TRANSPARENT METRICS
      charts use tokens per net live hour (tk/h). "Largest tip" shows the
      maximum tip in each grouping, not the sum of tips.
      The "Incident days" filter can limit the period to days associated with
-     leaks; in this mode, the report consolidates users present on those days
-     and shows whether they were also present on non-incident days.
+     leaks; "Filter by site" further limits marked days to the selected site.
+     The report consolidates users present on those days and shows whether they
+     were also present on non-incident days.
 
    - Audience charts include daily viewer peaks and averages, hourly averages,
      and averages of listed users and users with tokens by hour, date, and

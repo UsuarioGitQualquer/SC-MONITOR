@@ -86,10 +86,15 @@ test("shows the recorded peak separately from the average-audience line", () => 
     title: "Público e ganhos",
     subtitle: "26/11/2026",
     peakViewers: 42,
+    maxEarnings: 5118,
     audiencePoints: [{ label: "12:00", value: 10 }, { label: "12:20", value: 12 }],
+    earningsBars: [{ label: "12:00", value: 5118 }, { label: "12:20", value: 900 }],
   });
 
-  assert.match(html, />Pico: 42<\/span>/);
+  assert.match(html, />Maior pico: 42<\/span>/);
+  assert.doesNotMatch(html, />Maior ganho:/);
+  assert.match(html, />5\.118 tk<\/text>/);
+  assert.match(html, /stroke="#f97316" stroke-width="1\.5"/);
   assert.match(html, />12<\/text>/);
   assert.match(html, /fill="#f97316"/);
   assert.match(html, /Público médio/);
@@ -146,6 +151,22 @@ test("renders combined audience and earnings with event markers", () => {
   assert.match(html, /&lt;público&gt;/);
   assert.match(html, /viewBox="0 0 720 150"/);
   assert.doesNotMatch(html, /<rect x="[^"]+" y="24" width="2"/);
+});
+
+test("orders combined chart date labels chronologically across months", () => {
+  const html = buildCombinedAudienceEarningsChart({
+    title: "Público médio e ganhos por dia",
+    audiencePoints: [
+      { label: "30/11", value: 100 },
+      { label: "24/11", value: 80 },
+      { label: "01/12", value: 120 },
+      { label: "03/12", value: 90 },
+    ],
+  });
+
+  assert.ok(html.indexOf(">24/11</text>") < html.indexOf(">30/11</text>"));
+  assert.ok(html.indexOf(">30/11</text>") < html.indexOf(">01/12</text>"));
+  assert.ok(html.indexOf(">01/12</text>") < html.indexOf(">03/12</text>"));
 });
 
 test("enables horizontal scrolling for combined charts with many variable intervals", () => {
@@ -508,7 +529,7 @@ test("enables horizontal scrolling only for large opted-in bar charts", () => {
   });
 
   assert.match(largeChart, /class="scm-interactive-bars-scrollable" tabindex="0"/);
-  assert.match(largeChart, /viewBox="0 0 1132 122"/);
+  assert.match(largeChart, /viewBox="0 0 1132 220"/);
   assert.doesNotMatch(smallChart, /scm-interactive-bars-scrollable/);
   assert.match(smallChart, /viewBox="0 0 360 122"/);
 });

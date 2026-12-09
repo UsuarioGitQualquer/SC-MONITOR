@@ -11,6 +11,8 @@ import {
   buildNamedTotalRows,
   buildPeriodReportSummary,
   classifyGainType,
+  filterDateKeysByLeakSite,
+  getLeakSiteOptions,
   getCanonicalModelKey,
   getHistoryModelId,
   hasAudienceConversionStats,
@@ -63,6 +65,7 @@ test("collects users present only in marked leak days", () => {
     "2026-12-04": {
       leakFlagged: true,
       leakNote: "Conferir registro",
+      leakSite: "Onscreens",
       presentUsersSnapshot: [
         { name: "Ana", tokens: 30, messages: 4, totalTimeSpent: 300, visitCount: 2, dailyTimeSpent: 240, dailyVisitCount: 2, league: "Prata", level: 12, isListed: true },
         { name: "Bia", tokens: 10, messages: 2, totalTimeSpent: 100, visitCount: 1, dailyTimeSpent: 100, dailyVisitCount: 1, league: "Ouro", level: 20, isListed: false },
@@ -90,6 +93,7 @@ test("collects users present only in marked leak days", () => {
 
   assert.equal(summary.leakFlaggedDays.length, 2);
   assert.equal(summary.leakFlaggedDays[0].note, "Conferir registro");
+  assert.equal(summary.leakFlaggedDays[0].site, "Onscreens");
   assert.equal(summary.leakPresenceUsers[0].name, "Ana");
   assert.equal(summary.leakPresenceUsers[0].league, "Prata");
   assert.equal(summary.leakPresenceUsers[0].visitCount, 2);
@@ -102,6 +106,22 @@ test("collects users present only in marked leak days", () => {
   assert.deepEqual(summary.leakPresenceUsers[0].markedDays, dateKeys);
   assert.equal(summary.leakPresenceUsers[1].name, "Bia");
   assert.equal(summary.leakPresenceUsers[2].name, "Caio");
+});
+
+test("collects and filters marked incident days by site case-insensitively", () => {
+  const dateKeys = ["2026-12-04", "2026-12-05", "2026-12-06"];
+  const dailyByDate = {
+    "2026-12-04": { leakFlagged: true, leakSite: "Onscreens" },
+    "2026-12-05": { leakFlagged: true, leakSite: "Stripchat" },
+    "2026-12-06": { leakFlagged: false, leakSite: "Onscreens" },
+  };
+
+  assert.deepEqual(getLeakSiteOptions(dateKeys, dailyByDate), ["Onscreens", "Stripchat"]);
+  assert.deepEqual(
+    filterDateKeysByLeakSite(dateKeys, dailyByDate, "onscreens"),
+    ["2026-12-04"],
+  );
+  assert.deepEqual(filterDateKeysByLeakSite(dateKeys, dailyByDate, ""), dateKeys);
 });
 
 test("counts unique daily show starts by type, excluding minutes, ends, and ticket purchases", () => {
@@ -1476,6 +1496,24 @@ test("uses live-session totals when the daily baseline makes the stored total in
   );
 
   assert.equal(report.totalTokens, 6617);
+});
+
+test("recovers daily token totals from minute buckets when the stored total is zero", () => {
+  const report = buildReportData(
+    { modelId: "model-a", modelName: "Modelo A", dateKey: "2026-11-30", totalTokens: 0 },
+    {
+      date: "2026-11-30",
+      dailyTokens: 0,
+      totalTokensDay: 0,
+      dayStartTokens: 9785,
+      minuteBuckets: {
+        "22:00": { minute: "22:00", tokens: 458 },
+        "22:05": { minute: "22:05", tokens: 25 },
+      },
+    },
+  );
+
+  assert.equal(report.totalTokens, 483);
 });
 
 test("builds the daily largest-tip report without including shows or ticket purchases", () => {

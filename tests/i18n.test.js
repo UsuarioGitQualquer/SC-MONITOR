@@ -18,6 +18,11 @@ test("translates shared interface labels to Spanish and English", () => {
   );
   assert.equal(localizeText("Atualizar", "es"), "Actualizar");
   assert.equal(localizeText("Atualizar", "en"), "Refresh");
+  assert.equal(localizeText("Filtrar por site", "es"), "Filtrar por sitio");
+  assert.equal(localizeText("Filtrar por site", "en"), "Filter by site");
+  assert.equal(localizeText("Todos os sites", "en"), "All sites");
+  assert.equal(localizeText("Sites", "es"), "Sitios");
+  assert.equal(localizeText("Salvar site e observação", "es"), "Guardar sitio y observación");
   assert.equal(localizeText("↗ Página de relatório", "es"), "↗ Página del informe");
   assert.equal(localizeText("↗ Página de relatório", "en"), "↗ Report page");
   assert.equal(localizeText("📊 Geral", "es"), "📊 General");

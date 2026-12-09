@@ -23,7 +23,9 @@ import {
   buildPeriodReportSummary,
   buildReportData,
   dateKeyToUtcDate,
+  filterDateKeysByLeakSite,
   formatHistoryDate,
+  getLeakSiteOptions,
   mergeDailyReportBuckets,
   listHistoryEntriesForModel,
   listHistoryModels,
@@ -112,6 +114,8 @@ let selectedSessionAId = "";
 let selectedSessionBId = "";
 let sessionComparisonCleared = false;
 let manualEntryDraft = null;
+let selectedLeakSite = "";
+let availableLeakSites = [];
 
 function readStorage(keys) {
   return new Promise((resolve, reject) => {
@@ -848,6 +852,16 @@ function findHistoryEntry(modelId, dateKey) {
     { modelId, dateKey, modelName: elements.model.selectedOptions[0]?.textContent || modelId };
 }
 
+function getModelIdsForDay(modelId, dateKey) {
+  const entry = findHistoryEntry(modelId, dateKey);
+  const entryModelIds = entry.modelIds?.length
+    ? entry.modelIds
+    : [entry.modelId || modelId];
+  return Array.from(new Set([modelId, ...entryModelIds].filter(
+    (id) => typeof id === "string" && id.trim(),
+  )));
+}
+
 async function renderDayReport(modelId) {
   const dateA = elements.dateA.value;
   if (!dateA) {
@@ -1069,6 +1083,17 @@ async function renderPeriodReport(modelId) {
       keysForDateB(comparisonBaselineDate).map((key) => result[key]),
     );
   }
+
+  availableLeakSites = getLeakSiteOptions(
+    allDateKeys,
+    dailyByDate,
+  );
+  if (!availableLeakSites.some(
+    (site) => site.toLocaleLowerCase() === selectedLeakSite.toLocaleLowerCase(),
+  )) {
+    selectedLeakSite = "";
+  }
+
   if (elements.leakOnly.getAttribute("aria-pressed") === "true") {
     dateKeys = dateKeys.filter((dateKey) =>
       dailyByDate[dateKey]?.leakFlagged === true);
@@ -1086,6 +1111,23 @@ async function renderPeriodReport(modelId) {
     dailyByDate,
     granularity: elements.periodGranularity.value,
   });
+  if (selectedLeakSite) {
+    const leakSiteSummary = buildPeriodReportSummary({
+      modelId,
+      modelEntries,
+      start,
+      end,
+      dateKeys: filterDateKeysByLeakSite(dateKeys, dailyByDate, selectedLeakSite),
+      allDateKeys,
+      presenceHistoryDateKeys,
+      dailyByDate,
+      granularity: elements.periodGranularity.value,
+    });
+    summary.leakFlaggedDays = leakSiteSummary.leakFlaggedDays;
+    summary.leakPresenceUsers = leakSiteSummary.leakPresenceUsers;
+  }
+  summary.leakSiteOptions = availableLeakSites;
+  summary.selectedLeakSite = selectedLeakSite;
   summary.userClassifications = userClassifications;
   const comparisonSummary = comparePeriods
     ? buildPeriodReportSummary({
@@ -1343,77 +1385,121 @@ async function setLeakFlagForDay(modelId, dateKey, flagged) {
   if (!modelId || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
     throw new Error("Modelo ou data inválida.");
   }
-  const storageKey = `scm:model:${modelId}:daily:${dateKey}`;
-  const snapshotKey = `scm:model:${modelId}`;
-  const stored = await readStorage([storageKey, snapshotKey]);
-  const daily = stored[storageKey] && typeof stored[storageKey] === "object"
-    ? { ...stored[storageKey] }
-    : { modelId, date: dateKey };
-  daily.leakFlagged = Boolean(flagged);
-  daily.leakFlaggedAt = flagged ? Date.now() : 0;
+  const modelIds = getModelIdsForDay(modelId, dateKey);
+  const storageKeys = modelIds.flatMap((id) => [
+    `scm:model:${id}:daily:${dateKey}`,
+    `scm:model:${id}`,
+  ]);
+  const stored = await readStorage(storageKeys);
+  const updates = {};
 
-  const snapshot = stored[snapshotKey] && typeof stored[snapshotKey] === "object"
-    ? { ...stored[snapshotKey] }
-    : null;
-  if (snapshot) {
-    const dailyBuckets = snapshot.dailyBuckets &&
-      typeof snapshot.dailyBuckets === "object"
-      ? { ...snapshot.dailyBuckets }
-      : {};
-    const bucket = dailyBuckets[dateKey] &&
-      typeof dailyBuckets[dateKey] === "object"
-      ? { ...dailyBuckets[dateKey] }
-      : {};
-    bucket.leakFlagged = Boolean(flagged);
-    bucket.leakFlaggedAt = daily.leakFlaggedAt;
-    bucket.leakNote = String(daily.leakNote || "").slice(0, 2000);
-    dailyBuckets[dateKey] = bucket;
-    snapshot.dailyBuckets = dailyBuckets;
-  }
+  modelIds.forEach((id) => {
+    const storageKey = `scm:model:${id}:daily:${dateKey}`;
+    const snapshotKey = `scm:model:${id}`;
+    const snapshot = stored[snapshotKey] && typeof stored[snapshotKey] === "object"
+      ? { ...stored[snapshotKey] }
+      : null;
+    const snapshotBucket = snapshot?.dailyBuckets?.[dateKey];
+    const daily = {
+      ...(snapshotBucket && typeof snapshotBucket === "object" ? snapshotBucket : {}),
+      ...(stored[storageKey] && typeof stored[storageKey] === "object"
+        ? stored[storageKey]
+        : {}),
+      modelId: id,
+      date: dateKey,
+    };
+    daily.leakFlagged = Boolean(flagged);
+    daily.leakFlaggedAt = flagged
+      ? Number(daily.leakFlaggedAt) || Date.now()
+      : 0;
+    updates[storageKey] = daily;
 
-  await writeStorage({
-    [storageKey]: daily,
-    ...(snapshot ? { [snapshotKey]: snapshot } : {}),
+    if (snapshot) {
+      const dailyBuckets = snapshot.dailyBuckets &&
+        typeof snapshot.dailyBuckets === "object"
+        ? { ...snapshot.dailyBuckets }
+        : {};
+      dailyBuckets[dateKey] = {
+        ...(snapshotBucket && typeof snapshotBucket === "object" ? snapshotBucket : {}),
+        leakFlagged: daily.leakFlagged,
+        leakFlaggedAt: daily.leakFlaggedAt,
+        leakNote: String(daily.leakNote || "").slice(0, 2000),
+        leakSite: String(daily.leakSite || "").slice(0, 120),
+      };
+      snapshot.dailyBuckets = dailyBuckets;
+      updates[snapshotKey] = snapshot;
+    }
   });
+
+  await writeStorage(updates);
 }
 
-async function saveLeakNoteForDay(modelId, dateKey, note) {
+async function saveLeakDetailsForDay(modelId, dateKey, note, site) {
   if (!modelId || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
     throw new Error("Modelo ou data inválida.");
   }
-  const storageKey = `scm:model:${modelId}:daily:${dateKey}`;
-  const snapshotKey = `scm:model:${modelId}`;
-  const stored = await readStorage([storageKey, snapshotKey]);
-  const daily = stored[storageKey] && typeof stored[storageKey] === "object"
-    ? { ...stored[storageKey] }
-    : null;
-  if (!daily?.leakFlagged) {
+  const modelIds = getModelIdsForDay(modelId, dateKey);
+  const storageKeys = modelIds.flatMap((id) => [
+    `scm:model:${id}:daily:${dateKey}`,
+    `scm:model:${id}`,
+  ]);
+  const stored = await readStorage(storageKeys);
+  const dailyForModel = (id) => {
+    const daily = stored[`scm:model:${id}:daily:${dateKey}`];
+    const snapshotBucket = stored[`scm:model:${id}`]?.dailyBuckets?.[dateKey];
+    return {
+      ...(snapshotBucket && typeof snapshotBucket === "object" ? snapshotBucket : {}),
+      ...(daily && typeof daily === "object" ? daily : {}),
+    };
+  };
+  const isMarked = modelIds.some((id) => {
+    const daily = stored[`scm:model:${id}:daily:${dateKey}`];
+    const snapshotBucket = stored[`scm:model:${id}`]?.dailyBuckets?.[dateKey];
+    return daily?.leakFlagged === true || snapshotBucket?.leakFlagged === true;
+  });
+  if (!isMarked) {
     throw new Error("Marque o dia antes de salvar uma observação.");
   }
   const normalizedNote = String(note || "").slice(0, 2000);
-  daily.leakNote = normalizedNote;
+  const normalizedSite = String(site || "").trim().slice(0, 120);
+  const updates = {};
 
-  const snapshot = stored[snapshotKey] && typeof stored[snapshotKey] === "object"
-    ? { ...stored[snapshotKey] }
-    : null;
-  if (snapshot) {
-    const dailyBuckets = snapshot.dailyBuckets &&
-      typeof snapshot.dailyBuckets === "object"
-      ? { ...snapshot.dailyBuckets }
-      : {};
-    const bucket = dailyBuckets[dateKey] &&
-      typeof dailyBuckets[dateKey] === "object"
-      ? { ...dailyBuckets[dateKey] }
-      : {};
-    bucket.leakNote = normalizedNote;
-    dailyBuckets[dateKey] = bucket;
-    snapshot.dailyBuckets = dailyBuckets;
-  }
+  modelIds.forEach((id) => {
+    const storageKey = `scm:model:${id}:daily:${dateKey}`;
+    const snapshotKey = `scm:model:${id}`;
+    const daily = {
+      ...dailyForModel(id),
+      modelId: id,
+      date: dateKey,
+      leakFlagged: true,
+      leakNote: normalizedNote,
+      leakSite: normalizedSite,
+    };
+    daily.leakFlaggedAt = Number(daily.leakFlaggedAt) || Date.now();
+    updates[storageKey] = daily;
 
-  await writeStorage({
-    [storageKey]: daily,
-    ...(snapshot ? { [snapshotKey]: snapshot } : {}),
+    const storedSnapshot = stored[snapshotKey];
+    if (storedSnapshot && typeof storedSnapshot === "object") {
+      const snapshot = { ...storedSnapshot };
+      const dailyBuckets = snapshot.dailyBuckets &&
+        typeof snapshot.dailyBuckets === "object"
+        ? { ...snapshot.dailyBuckets }
+        : {};
+      dailyBuckets[dateKey] = {
+        ...(dailyBuckets[dateKey] && typeof dailyBuckets[dateKey] === "object"
+          ? dailyBuckets[dateKey]
+          : {}),
+        leakFlagged: true,
+        leakFlaggedAt: daily.leakFlaggedAt,
+        leakNote: normalizedNote,
+        leakSite: normalizedSite,
+      };
+      snapshot.dailyBuckets = dailyBuckets;
+      updates[snapshotKey] = snapshot;
+    }
   });
+
+  await writeStorage(updates);
 }
 
 function sendRestoreRequest(data, backupScope, restoreScope) {
@@ -1976,6 +2062,13 @@ elements.cancelBackup.addEventListener("click", () => {
   setBackupStatus("Importação cancelada.");
 });
 elements.workspace.addEventListener("change", (event) => {
+  const leakSiteFilter = event.target.closest("[data-leak-site-filter]");
+  if (leakSiteFilter) {
+    selectedLeakSite = leakSiteFilter.value;
+    renderSelectedReport().catch(showRenderError);
+    return;
+  }
+
   const form = event.target.closest("[data-manual-entry-form]");
   if (form) {
     if (["scope", "kind", "showId"].includes(event.target.name)) {
@@ -2093,15 +2186,21 @@ elements.workspace.addEventListener("click", (event) => {
     const modelId = saveLeakNoteButton.dataset.modelId || "";
     const dateKey = saveLeakNoteButton.dataset.dateKey || "";
     const noteInput = elements.workspace.querySelector("[data-leak-note]");
+    const siteInput = elements.workspace.querySelector("[data-leak-site]");
     saveLeakNoteButton.disabled = true;
-    saveLeakNoteForDay(modelId, dateKey, noteInput?.value || "")
+    saveLeakDetailsForDay(
+      modelId,
+      dateKey,
+      noteInput?.value || "",
+      siteInput?.value || "",
+    )
       .then(async () => {
-        setStatus("Observação salva.");
+        setStatus("Observação e site salvos.");
         await renderSelectedReport();
       })
       .catch((error) => {
         saveLeakNoteButton.disabled = false;
-        setStatus(`Falha ao salvar a observação: ${error.message}`, true);
+        setStatus(`Falha ao salvar os dados do dia: ${error.message}`, true);
       });
     return;
   }
@@ -2115,7 +2214,7 @@ elements.workspace.addEventListener("click", (event) => {
     setLeakFlagForDay(modelId, dateKey, !currentlyFlagged)
       .then(() => {
         setStatus(!currentlyFlagged
-          ? "Dia marcado por vazamento."
+          ? "Dia marcado com vazamento."
           : "Marca de vazamento removida.");
         return loadAndRender();
       })

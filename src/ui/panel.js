@@ -43,7 +43,14 @@ import {
   MAX_BACKUP_FILE_BYTES,
   parseBackupText,
 } from "../core/backup.js";
-import { state, getMonitoring, localDateKey, getAudienceBreakdown } from "../core/state.js";
+import {
+  state,
+  getMonitoring,
+  localDateKey,
+  getAudienceBreakdown,
+  getDailyBucketTokenTotal,
+  getLiveSegmentTokenTotal,
+} from "../core/state.js";
 import { saveToGlobalHistory, waitForHistorySaves } from "../core/persistence.js";
 import { subscribeToUIRefresh, UI_REFRESH } from "../core/ui-refresh.js";
 import {
@@ -104,14 +111,12 @@ const reportController = createPanelReportController({
 function getDailyTokensTotal() {
   const todayKey = localDateKey();
   const todayBucket = state.dailyBuckets?.[todayKey] || null;
-  const totalTokensVal = Number(state.totalTokens) || 0;
-  if (todayBucket && todayBucket.dailyTokens !== undefined && todayBucket.dailyTokens !== null) {
-    return Math.max(0, Math.round(Number(todayBucket.dailyTokens) || 0));
-  }
-  if (todayBucket) {
-    return Math.max(0, Math.round(totalTokensVal - (Number(todayBucket.dayStartTokens) || 0)));
-  }
-  return Math.max(0, Math.round(totalTokensVal));
+  return Math.max(
+    0,
+    Math.round(todayBucket
+      ? getDailyBucketTokenTotal(todayBucket, state.totalTokens)
+      : Number(state.totalTokens) || 0),
+  );
 }
 
 function refreshTodayTokensDisplay() {
@@ -952,10 +957,16 @@ export function renderStatsSummary(sessionTokensVal) {
   );
   const totalTokensVal = Number(state.totalTokens) || 0;
   const sessionStartVal = Number(state._sessionTokensStart) || 0;
-  const fallbackSessionTokens = Math.max(0, totalTokensVal - sessionStartVal);
+  const currentSession = state.dailyBuckets?.[localDateKey()]?.liveSessions?.[state.sessionId];
+  const fallbackSessionTokens = Math.max(
+    0,
+    totalTokensVal - sessionStartVal,
+    getLiveSegmentTokenTotal(currentSession),
+  );
   const liveTokens = Math.max(
     0,
-    Number(sessionTokensVal !== undefined && sessionTokensVal !== null ? sessionTokensVal : fallbackSessionTokens) || 0
+    fallbackSessionTokens,
+    Number(sessionTokensVal) || 0,
   );
   const avgViewersVal = Math.round(state.avgViewers || 0);
   const viewerSampleCount = Number(state.generalStatsSummary?.samplesCount) || 0;
@@ -1209,9 +1220,10 @@ export function renderDailyStats() {
       daily.dailyTokens !== undefined &&
       daily.dailyTokens !== null &&
       Number.isFinite(Number(daily.dailyTokens));
-    const tokensToShow = hasDailyTokens
-      ? Math.max(0, Number(daily.dailyTokens))
-      : Math.max(0, Number(daily.totalTokensDay) || 0);
+    const tokensToShow = Math.max(
+      hasDailyTokens ? Math.max(0, Number(daily.dailyTokens)) : 0,
+      getDailyBucketTokenTotal(daily, Number(daily.dayStartTokens) || 0),
+    );
     const peakToShow = Math.max(
       Number(daily.peakViewersDay) || 0,
       Number(daily.peakViewers) || 0,
@@ -1523,7 +1535,12 @@ export function render() {
   const totalTokensVal = Number(state.totalTokens) || 0;
   const dailyTokensVal = getDailyTokensTotal();
   const sessionStartVal = Number(state._sessionTokensStart) || 0;
-  const sessionTokensVal = Math.max(0, totalTokensVal - sessionStartVal);
+  const currentSession = state.dailyBuckets?.[todayKey]?.liveSessions?.[state.sessionId];
+  const sessionTokensVal = Math.max(
+    0,
+    totalTokensVal - sessionStartVal,
+    getLiveSegmentTokenTotal(currentSession),
+  );
 
   setElementText("#scm-tokens", Math.round(dailyTokensVal) + " tk");
   refreshTodayTokensDisplay();

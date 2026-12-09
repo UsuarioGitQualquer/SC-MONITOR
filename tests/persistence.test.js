@@ -170,6 +170,34 @@ test("persists only the current day's tokens for a live crossing midnight", asyn
   );
 });
 
+test("persists token totals from minute metrics when the cumulative baseline is higher", async () => {
+  resetFixture(9032);
+  const bucket = state.dailyBuckets[TEST_DAY];
+  bucket.dayStartTokens = 9785;
+  bucket.dailyTokens = 0;
+  bucket.totalTokensDay = 0;
+  bucket.minuteBuckets = {
+    "22:00": { minute: "22:00", tokens: 458 },
+    "22:05": { minute: "22:05", tokens: 25 },
+  };
+  bucket.liveSessions["test-session"] = {
+    sessionId: "test-session",
+    tokens: 0,
+    tokensStartBaseline: 9785,
+    minuteBuckets: {
+      "22:05": { minute: "22:05", tokens: 25 },
+    },
+  };
+
+  const result = await save();
+  const daily = storage[`scm:model:test-model:daily:${TEST_DAY}`];
+
+  assert.equal(result.ok, true);
+  assert.equal(daily.dailyTokens, 483);
+  assert.equal(daily.totalTokensDay, 483);
+  assert.equal(daily.sessions["test-session"], 25);
+});
+
 test("does not copy the session peak into a daily audience peak", async () => {
   resetFixture();
   state.peakViewers = 227;

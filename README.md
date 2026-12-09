@@ -27,7 +27,8 @@ versão 5.0.3 e as melhorias analíticas da versão 5.0.
 RELATÓRIOS E SEGURANÇA CENTRADOS NO USUÁRIO
 
    - Nos relatórios, um dia pode ser marcado como associado a um vazamento de
-     vídeo, com um campo de observações. O card destaca o dia e lista os
+     vídeo, com campos de site e observações. No relatório por período, é possível
+     filtrar os dias marcados pelo site informado. O card destaca o dia e lista os
      usuários presentes com classificação, liga/nível, entrada, saída, tempo e
      visitas referentes àquele dia, tokens, gorjetas e mensagens. No relatório
      por período, o filtro “Dias com incidente” consolida esses usuários e
@@ -298,7 +299,8 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      resultados de roleta registrados. Tabelas complementares apresentam lives,
      doadores, suspeitas e usuários silenciados quando há dados. O resumo diário
      também conta os shows iniciados por tipo: ticket, privado, exclusivo e em grupo.
-     O card “Dia marcado com vazamento” pode ser marcado ou desmarcado e mostra
+     O card “Dia marcado com vazamento” pode ser marcado ou desmarcado, registra
+     o site e as observações do dia, e mostra
      uma tabela ampla dos usuários presentes: classificação manual, liga/nível,
      horários de cada entrada e saída, tempo em sala, visitas, tokens, gorjetas
      e mensagens. No relatório por período, os horários também mostram a data.
@@ -316,8 +318,9 @@ COMPARAÇÃO POR DIA DA SEMANA E TRANSPARÊNCIA DAS MÉTRICAS
      ativos. Os gráficos de ritmo usam tk/h e consideram o tempo líquido ao vivo.
      “Maior gorjeta” apresenta o maior valor do agrupamento, não a soma das gorjetas.
      O filtro “Dias com incidente” pode limitar o período aos dias associados
-     a vazamentos; nesse modo, o relatório consolida os usuários presentes nesses
-     dias e informa se também estiveram em dias sem incidente.
+     a vazamentos; o seletor “Filtrar por site” restringe os dias marcados ao
+     site escolhido. O relatório consolida os usuários presentes nesses dias e
+     informa se também estiveram em dias sem incidente.
 
    - Os gráficos de público incluem pico e média de espectadores por dia, médias
      por horário, além de médias de usuários listados e de usuários com tokens por

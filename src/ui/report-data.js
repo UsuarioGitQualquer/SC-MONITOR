@@ -4,24 +4,31 @@ import {
   getAdaptiveTimeStep,
   normalizeMinuteBuckets,
 } from "./chart-data.js";
+import { getDailyBucketTokenTotal } from "../core/state.js";
 
 const MAX_PERIOD_REPORT_DAYS = 400;
 
 function getDailyTokenTotal(daily, fallback = 0) {
+  const recordedTokens = getDailyBucketTokenTotal(
+    { ...daily, dailyTokens: 0, totalTokensDay: 0, dayStartTokens: 0 },
+    0,
+  );
   const dailyTokens = Number(daily?.dailyTokens);
   if (
     daily?.dailyTokens !== undefined &&
     daily?.dailyTokens !== null &&
     Number.isFinite(dailyTokens)
   ) {
-    return Math.max(0, dailyTokens);
+    return Math.max(0, dailyTokens, recordedTokens);
   }
-
   const totalTokensDay = Number(daily?.totalTokensDay);
   if (Number.isFinite(totalTokensDay) && totalTokensDay > 0) {
-    return totalTokensDay;
+    return Math.max(totalTokensDay, recordedTokens);
   }
-  return Math.max(0, Number(fallback) || 0);
+  return Math.max(
+    recordedTokens,
+    Math.max(0, Number(fallback) || 0),
+  );
 }
 
 function formatSecondsToTimeForReportData(totalSeconds) {
@@ -507,6 +514,11 @@ export function mergeDailyReportBuckets(dailies = []) {
     .map((daily) => String(daily?.leakNote || "").trim())
     .filter(Boolean)
     .slice(-1)[0] || "";
+  merged.leakSite = sources
+    .map((daily) => String(daily?.leakSite || "").trim())
+    .filter(Boolean)
+    .slice(-1)[0]
+    ?.slice(0, 120) || "";
 
   merged.largestTip = sources
     .map((daily) => daily.largestTip)
@@ -540,6 +552,28 @@ export function mergeDailyReportBuckets(dailies = []) {
     });
   });
   return merged;
+}
+
+export function getLeakSiteOptions(dateKeys, dailyByDate) {
+  const sites = new Map();
+  (Array.isArray(dateKeys) ? dateKeys : []).forEach((dateKey) => {
+    const daily = dailyByDate?.[dateKey];
+    const site = String(daily?.leakSite || "").trim().slice(0, 120);
+    if (daily?.leakFlagged !== true || !site) return;
+    const normalized = site.toLocaleLowerCase();
+    if (!sites.has(normalized)) sites.set(normalized, site);
+  });
+  return Array.from(sites.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+export function filterDateKeysByLeakSite(dateKeys, dailyByDate, site) {
+  const normalizedSite = String(site || "").trim().toLocaleLowerCase();
+  if (!normalizedSite) return [...dateKeys];
+  return dateKeys.filter((dateKey) => {
+    const daily = dailyByDate?.[dateKey];
+    return daily?.leakFlagged === true &&
+      String(daily.leakSite || "").trim().toLocaleLowerCase() === normalizedSite;
+  });
 }
 
 function getSaoPauloDateParts(timestamp) {
@@ -1890,6 +1924,8 @@ export function buildPeriodReportSummary({
         label: shortDate,
         flaggedAt: Math.max(0, Number(daily.leakFlaggedAt) || 0),
         note: String(daily.leakNote || "").slice(0, 2000),
+        site: String(daily.leakSite || "").slice(0, 120),
+        site: String(daily.leakSite || "").slice(0, 120),
       });
       (Array.isArray(daily.presentUsersSnapshot)
         ? daily.presentUsersSnapshot

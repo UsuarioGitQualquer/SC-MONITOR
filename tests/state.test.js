@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   createEmptyDailyBucket,
   ensureDailyBucket,
+  getDailyBucketTokenTotal,
+  getLiveSegmentTokenTotal,
   localDateKey,
   recordMinuteMetric,
   recordUserVisitEvent,
@@ -152,4 +154,28 @@ test("uses the current session baseline when creating a live segment", () => {
   } finally {
     Object.assign(state, previousState);
   }
+});
+
+test("keeps live and daily tokens when the cumulative total drops below their baselines", () => {
+  const liveSegment = {
+    tokens: 0,
+    tokensStartBaseline: 9785,
+    minuteBuckets: {
+      "22:05": { tokens: 18 },
+      "22:10": { tokens: 7 },
+    },
+  };
+  const bucket = {
+    dayStartTokens: 9785,
+    dailyTokens: 0,
+    totalTokensDay: 0,
+    minuteBuckets: {
+      "22:00": { tokens: 458 },
+      "22:05": { tokens: 25 },
+    },
+    capturedEvents: [{ price: 483 }],
+  };
+
+  assert.equal(getLiveSegmentTokenTotal(liveSegment), 25);
+  assert.equal(getDailyBucketTokenTotal(bucket, 9032), 483);
 });

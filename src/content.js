@@ -172,6 +172,8 @@
     recordMinuteMetric,
     startOrTouchLiveSegment,
     closeLiveSegmentForDay,
+    getDailyBucketTokenTotal,
+    getLiveSegmentTokenTotal,
     recalculateTotalTokens,
     pruneUserRecords,
   } = core;
@@ -1299,8 +1301,8 @@
     const tokensDelta = Math.max(0, currentTotalTokens - lastMinuteMetricTotalTokens);
     lastMinuteMetricTotalTokens = currentTotalTokens;
     bucket.dailyTokens = Math.max(
-      0,
-      (Number(state.totalTokens) || 0) - (Number(bucket.dayStartTokens) || 0)
+      Number(bucket.dailyTokens) || 0,
+      getDailyBucketTokenTotal(bucket, state.totalTokens),
     );
     const leagueCountsAreFresh =
       Date.now() - (Number(state.leagueCountsUpdatedAt) || 0) <= 15000;
@@ -1333,7 +1335,12 @@
 
     const totalTokensVal = Number(state.totalTokens) || 0;
     const sessionStartVal = Number(state._sessionTokensStart) || 0;
-    const sessionTokensVal = Math.max(0, totalTokensVal - sessionStartVal);
+    const currentSession = bucket.liveSessions?.[state.sessionId];
+    const sessionTokensVal = Math.max(
+      0,
+      totalTokensVal - sessionStartVal,
+      getLiveSegmentTokenTotal(currentSession),
+    );
 
     const sessionTokensEl = document.getElementById("scm-session-tokens");
     if (sessionTokensEl) sessionTokensEl.textContent = `${Math.round(sessionTokensVal)} tk`;

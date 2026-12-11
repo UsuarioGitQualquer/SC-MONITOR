@@ -1446,7 +1446,7 @@ test("renders period totals and weekday summaries", () => {
   assert.match(html, /Comparação da média de espectadores/);
   assert.match(html, /Insights do período/);
   assert.match(html, /Houve registros em 3 de 3 dias do período \(100%\): 18\/11\/2026, 19\/11\/2026 e 20\/11\/2026/);
-  assert.match(html, /O melhor dia concentrou 49% dos tokens do período/);
+  assert.match(html, /O melhor dia foi 20\/11\/2026, concentrando 49% dos tokens do período/);
   assert.match(html, /Dados de público foram registrados em 1 de 3 dias/);
   assert.match(html, /14h concentrou 75% dos tokens contabilizados por hora/);
   assert.match(html, /Quarta teve média diária 20% acima da média de dias ativos/);
@@ -1479,6 +1479,7 @@ test("identifies the recorded date in period insights", () => {
   const html = buildPeriodReportHtml(summary);
 
   assert.match(html, /Houve registros em 21\/11\/2026 \(1 de 7 dias do período; 14%\)\./);
+  assert.match(html, /O melhor dia foi 21\/11\/2026, concentrando 100% dos tokens do período/);
   assert.match(html, /Resumo dos Shows no período/);
   assert.match(html, /Ganhos por data/);
   assert.match(html, /Média de tokens por dia da semana/);
@@ -1843,6 +1844,44 @@ test("renders a focused live report with an optional live comparison", () => {
     html.indexOf("📈 Total de listados por liga") >
       html.indexOf("Fluxo de Usuários com Tokens"),
   );
+});
+
+test("closes an uncaptured show at the end of its closed live session", () => {
+  const startedAtTs = Date.parse("2026-11-20T14:00:00-03:00");
+  const endedAtTs = Date.parse("2026-11-20T14:08:00-03:00");
+  const html = buildSessionReportHtml({
+    dateBr: "20/11/2026",
+    modelName: "Sample Model",
+    session: {
+      sessionId: "closed-live",
+      startedAt: "14:00",
+      endedAt: "14:08",
+      startedAtTs,
+      endedAtTs,
+      status: "ENCERRADA",
+      durationSeconds: 480,
+      tokens: 0,
+      peakViewers: 10,
+      capturedEvents: [{
+        timestamp: startedAtTs + 2 * 60 * 1000,
+        type: "Show Privado",
+        item: "Show Privado (Início)",
+        showBoundary: "start",
+      }],
+    },
+    timeBars: [
+      { label: "14:00", value: 0 },
+      { label: "14:10", value: 0 },
+    ],
+    audiencePoints: [
+      { label: "14:00", viewers: 8 },
+      { label: "14:10", viewers: 8 },
+    ],
+    timeStepMin: 5,
+  });
+
+  assert.match(html, /Fim da live; encerramento do show não foi capturado/);
+  assert.doesNotMatch(html, /Privado em andamento/);
 });
 
 test("formats durations as non-negative padded clock values", () => {

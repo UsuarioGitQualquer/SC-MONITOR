@@ -146,7 +146,8 @@ test("renders combined audience and earnings with event markers", () => {
   assert.match(html, /Público médio/);
   assert.match(html, /Ganhos por intervalo/);
   assert.match(html, /Shows/);
-  assert.match(html, /Trechos sem preenchimento indicam que não foi possível coletar dados de público nesses intervalos/);
+  assert.match(html, /Trechos sem preenchimento indicam que não foi possível coletar dados de público/);
+  assert.match(html, /intervalos longos sem registro são compactados/);
   assert.match(html, /Show: privado/);
   assert.match(html, /&lt;público&gt;/);
   assert.match(html, /viewBox="0 0 720 150"/);
@@ -181,6 +182,7 @@ test("enables horizontal scrolling for combined charts with many variable interv
 
   assert.match(html, /class="scm-interactive-bars-scrollable" tabindex="0"/);
   assert.match(html, /viewBox="0 0 764 150"/);
+  assert.match(html, /style="width:100%; min-width:764px; max-width:none; height:auto;/);
   assert.match(html, />2026-11-13<\/text>/);
 });
 
@@ -399,6 +401,32 @@ test("event-only labels do not break the audience line between chart intervals",
   const audienceLine = html.match(/<path d="([^"]*)" fill="none" stroke="#ff86ad"/)?.[1] || "";
   assert.equal((audienceLine.match(/M /g) || []).length, 1);
   assert.equal((audienceLine.match(/L /g) || []).length, 3);
+});
+
+test("compresses long clock gaps and leaves the audience line unconnected", () => {
+  const html = buildCombinedAudienceEarningsChart({
+    timeStepMin: 60,
+    audiencePoints: [
+      { label: "00:00", value: 266 },
+      { label: "20:00", value: 54 },
+      { label: "21:00", value: 76 },
+      { label: "22:00", value: 90 },
+    ],
+    earningsBars: [
+      { label: "00h", value: 10 },
+      { label: "20h", value: 20 },
+      { label: "21h", value: 30 },
+      { label: "22h", value: 40 },
+    ],
+    eventMarkers: [{ label: "21:30", type: "Show" }],
+  });
+
+  const audienceLine = html.match(/<path d="([^"]*)" fill="none" stroke="#ff86ad"/)?.[1] || "";
+  assert.equal((audienceLine.match(/M /g) || []).length, 1);
+  assert.equal((audienceLine.match(/L /g) || []).length, 2);
+  assert.match(audienceLine, /^M 256\.0 /);
+  assert.match(html, /x1="598\.0" y1="24" x2="598\.0"/);
+  assert.match(html, /intervalos longos sem registro são compactados/);
 });
 
 test("does not draw a misleading span for a ticket show shorter than one chart interval", () => {

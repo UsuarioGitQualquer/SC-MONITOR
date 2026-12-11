@@ -267,7 +267,7 @@ function formatShowTimeInput(timestamp) {
   return `${hour}:${minute}`;
 }
 
-function buildShowEventMarkers(capturedEvents = []) {
+function buildShowEventMarkers(capturedEvents = [], liveSessions = []) {
   const events = Array.isArray(capturedEvents)
     ? capturedEvents
     : capturedEvents && typeof capturedEvents === "object"
@@ -368,6 +368,52 @@ function buildShowEventMarkers(capturedEvents = []) {
       }
     }
   }
+
+  const openShows = new Map();
+  markers
+    .filter((marker) => marker.showBoundary)
+    .slice()
+    .sort((left, right) => left.timestamp - right.timestamp)
+    .forEach((marker) => {
+      const open = openShows.get(marker.showType) || [];
+      if (marker.showBoundary === "start") {
+        open.push(marker);
+        openShows.set(marker.showType, open);
+      } else {
+        open.shift();
+        openShows.set(marker.showType, open);
+      }
+    });
+
+  const closedSessions = (Array.isArray(liveSessions) ? liveSessions : [])
+    .filter((session) =>
+      String(session?.status || "").toUpperCase() === "ENCERRADA" &&
+      Number(session?.startedAtTs) > 0 &&
+      Number(session?.endedAtTs) > Number(session.startedAtTs),
+    );
+  openShows.forEach((open, showType) => {
+    open.forEach((start) => {
+      const endedSession = closedSessions
+        .filter((session) =>
+          Number(session.startedAtTs) <= start.timestamp &&
+          Number(session.endedAtTs) > start.timestamp,
+        )
+        .sort((left, right) => Number(left.endedAtTs) - Number(right.endedAtTs))[0];
+      if (!endedSession) return;
+
+      const timestamp = Number(endedSession.endedAtTs);
+      markers.push({
+        label: formatShowTimeInput(timestamp),
+        timestamp,
+        showType,
+        showBoundary: "end",
+        inferredEnd: true,
+        type: "Fim do show",
+        tooltip: "Fim da live; encerramento do show não foi capturado",
+      });
+    });
+  });
+
   return markers;
 }
 
@@ -1568,7 +1614,7 @@ export function buildSessionReportHtml({
   const sessionShowStats = buildDailyShowStats(sessionShowData);
   const sessionShowCounts = buildDailyShowCounts(sessionShowData);
   const sessionManualTokens = getManualEntryTotal(session.capturedEvents);
-  const sessionEventMarkers = buildShowEventMarkers(session.capturedEvents);
+  const sessionEventMarkers = buildShowEventMarkers(session.capturedEvents, [session]);
   const durationSeconds = Math.max(0, Number(session.durationSeconds) || 0);
   const tokensPerHour = durationSeconds > 0
     ? Math.round((tokens / durationSeconds) * 3600)
@@ -1627,6 +1673,7 @@ export function buildSessionReportHtml({
         })),
         earningsBars: timeBars,
         eventMarkers: sessionEventMarkers,
+        timeStepMin,
       })}
     </div>
     ${sessionManualTokens > 0
@@ -2213,7 +2260,7 @@ export function buildDailyReportHtml({
       </section>
     `
     : "";
-  const dailyEventMarkers = buildShowEventMarkers(daily?.capturedEvents);
+  const dailyEventMarkers = buildShowEventMarkers(daily?.capturedEvents, report.liveSessions);
   const dailyHero = buildReportHero({
     name: report.modelName || "Modelo",
     eyebrow: "Resumo diário",
@@ -2247,6 +2294,7 @@ export function buildDailyReportHtml({
         })),
         earningsBars: timeBars,
         eventMarkers: dailyEventMarkers,
+        timeStepMin,
       })}
     </div>
     ${buildReportFlowCharts(
@@ -3301,7 +3349,7 @@ export function buildPeriodReportHtml(
   const periodInsights = buildReportInsights("Insights do período", [
     activeDaysInsight,
     bestDayShare !== null && bestDayTokens > 0
-      ? `O melhor dia concentrou ${bestDayShare}% dos tokens do período.`
+      ? `O melhor dia foi ${clean(summary.bestDay.dateBr)}, concentrando ${bestDayShare}% dos tokens do período.`
       : "",
     periodDayCount > 0 && audienceDayCount < periodDayCount
       ? `Dados de público foram registrados em ${audienceDayCount} de ${periodDayCount} dias; as métricas de audiência usam esse recorte.`

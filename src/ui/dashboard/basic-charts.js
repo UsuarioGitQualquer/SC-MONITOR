@@ -184,6 +184,7 @@ export function buildCombinedAudienceEarningsChart({
   audiencePoints = [],
   earningsBars = [],
   eventMarkers = [],
+  timeStepMin = 60,
   cardClassName = "",
   horizontalScroll = false,
 }) {
@@ -263,11 +264,21 @@ export function buildCombinedAudienceEarningsChart({
     return a.localeCompare(b);
   });
 
+  const clockMinutes = labels.map((label) => {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(label);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  });
+  const hasClockLabels = labels.length > 0 && clockMinutes.every((minute) => minute !== null);
+  const chartStepMinutes = [1, 2, 5, 10, 15, 20, 30, 60].includes(Number(timeStepMin))
+    ? Number(timeStepMin)
+    : 60;
+
   if (labels.length === 0) return buildCombinedAudienceEarningsChart({
     title,
     subtitle,
     peakViewers,
     maxEarnings,
+    timeStepMin,
     cardClassName,
     horizontalScroll,
   });
@@ -303,9 +314,28 @@ export function buildCombinedAudienceEarningsChart({
   const knownAudienceValues = audienceValues.filter((value) => value !== null);
   const maxAudience = Math.max(1, ...knownAudienceValues);
   const maxEarningsValue = Math.max(1, ...earningsValues);
-  const xAt = (index) => labels.length === 1
-    ? padL + plotW / 2
-    : padL + (index / (labels.length - 1)) * plotW;
+  const compressedClockPositions = new Map();
+  if (hasClockLabels) {
+    let position = 0;
+    clockMinutes.forEach((minute, index) => {
+      if (index > 0) {
+        const elapsed = minute - clockMinutes[index - 1];
+        position += Math.min(Math.max(0, elapsed), chartStepMinutes);
+      }
+      compressedClockPositions.set(index, position);
+    });
+  }
+  const clockRange = hasClockLabels
+    ? compressedClockPositions.get(clockMinutes.length - 1)
+    : 0;
+  const xAt = (index) => {
+    if (hasClockLabels && clockRange > 0) {
+      return padL + (compressedClockPositions.get(index) / clockRange) * plotW;
+    }
+    return labels.length === 1
+      ? padL + plotW / 2
+      : padL + (index / (labels.length - 1)) * plotW;
+  };
   const audienceY = (value) => padT + plotH - (value / maxAudience) * plotH;
 
   const lineLabels = labels.filter(
@@ -328,6 +358,16 @@ export function buildCombinedAudienceEarningsChart({
       if (currentAudienceSegment.length) audienceSegments.push(currentAudienceSegment);
       currentAudienceSegment = [];
     } else {
+      const previousPoint = currentAudienceSegment[currentAudienceSegment.length - 1];
+      if (
+        previousPoint &&
+        hasClockLabels &&
+        clockMinutes[labels.indexOf(point.label)] -
+          clockMinutes[labels.indexOf(previousPoint.label)] > chartStepMinutes * 1.5
+      ) {
+        audienceSegments.push(currentAudienceSegment);
+        currentAudienceSegment = [];
+      }
       currentAudienceSegment.push(point);
     }
     if (index === coords.length - 1 && currentAudienceSegment.length) {
@@ -361,7 +401,9 @@ export function buildCombinedAudienceEarningsChart({
   const labelEvery = isHorizontallyScrollable
     ? 1
     : Math.max(1, Math.ceil(labels.length / 7));
-  const barSlot = plotW / labels.length;
+  const barSlot = hasClockLabels && clockRange > 0
+    ? (plotW * chartStepMinutes) / clockRange
+    : plotW / labels.length;
   const barWidth = Math.max(6, Math.min(18, barSlot * 0.38));
   const maxEarningsIndex = earningsValues.findIndex(
     (value) => value > 0 && value === maxEarningsValue,
@@ -537,7 +579,7 @@ export function buildCombinedAudienceEarningsChart({
         ${headerBadgesHtml}
       </div>
       ${isHorizontallyScrollable ? `<div class="scm-interactive-bars-scrollable" tabindex="0" role="region" aria-label="${clean(title)} com rolagem horizontal">` : ""}
-      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${clean(title)}" style="${isHorizontallyScrollable ? `width:${width}px; max-width:none;` : "width:100%;"} height:auto; display:block;">
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${clean(title)}" style="${isHorizontallyScrollable ? `width:100%; min-width:${width}px; max-width:none;` : "width:100%;"} height:auto; display:block;">
         <defs>
           <linearGradient id="${gradId}" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stop-color="#22c55e" stop-opacity="0.24" />
@@ -566,7 +608,7 @@ export function buildCombinedAudienceEarningsChart({
         ${hasOtherEventMarkers ? `<span><i style="display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:#fbbf24;vertical-align:middle;"></i>Shows</span>` : ""}
       </div>
       <div style="margin-top:5px; color:#8b92b8; font-size:9px;">
-        Trechos sem preenchimento indicam que não foi possível coletar dados de público nesses intervalos.
+        Trechos sem preenchimento indicam que não foi possível coletar dados de público; intervalos longos sem registro são compactados.
       </div>
     </div>
   `;

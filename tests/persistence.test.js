@@ -299,6 +299,48 @@ test("tracks leak-day visit counts and time separately from lifetime totals", as
   assert.equal(visitor.dailyTimeSpent, 150);
 });
 
+test("persists verified presence coverage and marks hidden users as partial", async () => {
+  resetFixture();
+  state.users = {
+    "fixture-presence-user": {
+      name: "fixture-presence-user",
+      isListed: true,
+    },
+  };
+  state.userStatsSummary = {
+    peak: { listedUsersCount: 1, moreUsersCount: 0, invisibleUsersCount: 0 },
+    avg: {},
+    samplesCount: 1,
+  };
+
+  assert.equal((await save()).ok, true);
+  const dailyKey = `scm:model:test-model:daily:${TEST_DAY}`;
+  let daily = storage[dailyKey];
+  assert.equal(daily.presenceSnapshotStatus, "complete");
+  assert.equal(daily.presenceSnapshotUsersCount, 1);
+  assert.equal(daily.presenceSnapshotExpectedUsers, 1);
+  assert.ok(daily.presenceSnapshotCapturedAt > 0);
+
+  resetFixture();
+  state.users = {
+    "fixture-presence-user": {
+      name: "fixture-presence-user",
+      isListed: true,
+    },
+  };
+  state.userStatsSummary = {
+    peak: { listedUsersCount: 1, moreUsersCount: 2, invisibleUsersCount: 0 },
+    avg: {},
+    samplesCount: 1,
+  };
+
+  assert.equal((await save()).ok, true);
+  daily = storage[dailyKey];
+  assert.equal(daily.presenceSnapshotStatus, "partial");
+  assert.equal(daily.presenceSnapshotUsersCount, 1);
+  assert.equal(daily.presenceSnapshotExpectedUsers, 1);
+});
+
 test("persists captured events in the daily bucket without a duplicate top-level list", async () => {
   resetFixture(0);
   const event = {

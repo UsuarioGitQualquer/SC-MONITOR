@@ -388,6 +388,9 @@ export function saveDailyStats(
           daily.leagueSum || {},
           Number(daily.leagueSamplesCount) || 0,
           daily.roomKingSnapshot || null,
+          daily.presenceSnapshotStatus || "unknown",
+          Number(daily.presenceSnapshotUsersCount) || 0,
+          Number(daily.presenceSnapshotExpectedUsers) || 0,
         ]);
 
         daily.date = todayDate;
@@ -875,11 +878,23 @@ export function saveDailyStats(
           if (!String(daily.leakSite || "").trim()) {
             daily.leakSite = String(existingBucket.leakSite || "").slice(0, 120);
           }
+          if (
+            (!Array.isArray(daily.leakSites) || daily.leakSites.length === 0) &&
+            Array.isArray(existingBucket.leakSites)
+          ) {
+            daily.leakSites = existingBucket.leakSites.slice(0, 10);
+          }
         } else if (daily.leakFlagged !== true) {
           daily.leakFlagged = false;
           daily.leakFlaggedAt = 0;
           daily.leakNote = String(existingBucket.leakNote || daily.leakNote || "").slice(0, 2000);
           daily.leakSite = String(existingBucket.leakSite || daily.leakSite || "").slice(0, 120);
+          if (
+            (!Array.isArray(daily.leakSites) || daily.leakSites.length === 0) &&
+            Array.isArray(existingBucket.leakSites)
+          ) {
+            daily.leakSites = existingBucket.leakSites.slice(0, 10);
+          }
         }
         daily.topUsersSnapshot = Object.values(source.users || {})
           .filter((user) => user && String(user.name || "").trim())
@@ -1065,6 +1080,25 @@ export function saveDailyStats(
         });
         daily.presentUsersSnapshot = Array.from(presentUsersMap.values())
           .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+        const coverageSamples = Number(daily.userSamplesCount) || 0;
+        const expectedNamedUsers = Math.max(
+          0,
+          Number(daily.userPeak?.listedUsersCount) || 0,
+        );
+        const hiddenUsers = Math.max(
+          0,
+          Number(daily.userPeak?.moreUsersCount) || 0,
+          Number(daily.userPeak?.invisibleUsersCount) || 0,
+        );
+        daily.presenceSnapshotStatus = coverageSamples <= 0
+          ? "unknown"
+          : hiddenUsers > 0 ||
+              daily.presentUsersSnapshot.length < expectedNamedUsers
+            ? "partial"
+            : "complete";
+        daily.presenceSnapshotUsersCount = daily.presentUsersSnapshot.length;
+        daily.presenceSnapshotExpectedUsers = expectedNamedUsers;
+        daily.presenceSnapshotCapturedAt = Date.now();
         daily.leagueUserTotals = {};
         Object.values(source.users || {}).forEach((user) => {
           if (!user?.name) return;
@@ -1155,6 +1189,9 @@ export function saveDailyStats(
             daily.leagueSum || {},
             Number(daily.leagueSamplesCount) || 0,
             daily.roomKingSnapshot || null,
+            daily.presenceSnapshotStatus || "unknown",
+            Number(daily.presenceSnapshotUsersCount) || 0,
+            Number(daily.presenceSnapshotExpectedUsers) || 0,
           ]);
 
         safeStorage.set({ [dailyStorageKey]: daily }, (writeResult) => {

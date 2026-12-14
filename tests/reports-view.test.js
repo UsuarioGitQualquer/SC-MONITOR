@@ -106,7 +106,8 @@ test("renders behavioral alerts and editable manual lists in reports", () => {
         timeInRoomMinutes: 45,
         messages: 0,
         tokens: 0,
-        suspicionScore: 50,
+        suspicionScore: 35,
+        scoreVersion: 2,
         suspicionLevel: "Alto (Nome genérico ou numérico)",
       }],
       userClassifications: {
@@ -128,7 +129,7 @@ test("renders behavioral alerts and editable manual lists in reports", () => {
 
   assert.match(html, /Comportamento atípico — usuários fora das contas cinzas/);
   assert.match(html, /KnownSilverUser/);
-  assert.match(html, /não comprova gravação de tela/);
+  assert.match(html, /não prova de gravação ou publicação/);
   assert.match(html, /Whitelist e blacklist/);
   assert.match(html, /TrustedUser/);
   assert.match(html, /data-user-classification-form/);
@@ -146,16 +147,53 @@ test("enables behavioral classification controls in period reports", () => {
     dateKeys: [dateKey],
     dailyByDate: {
       [dateKey]: {
+        suspectBots: [{
+          username: "KnownSilverUser",
+          suspicionScore: 35,
+          scoreVersion: 2,
+          suspicionLevel: "Alto",
+        }, {
+          username: "TrustedUser",
+          suspicionScore: 40,
+          scoreVersion: 2,
+          suspicionLevel: "Crítico",
+        }],
         behavioralAlerts: [{
           username: "KnownSilverUser",
-          suspicionScore: 50,
+          suspicionScore: 35,
+          scoreVersion: 2,
           suspicionLevel: "Alto",
           league: "silver",
+        }, {
+          username: "TrustedUser",
+          suspicionScore: 40,
+          scoreVersion: 2,
+          suspicionLevel: "Crítico",
+          league: "gold",
         }],
       },
     },
+    userClassifications: {
+      "user:knownsilveruser": {
+        username: "KnownSilverUser",
+        classification: "blacklist",
+      },
+      "user:trusteduser": {
+        username: "TrustedUser",
+        classification: "whitelist",
+      },
+    },
   });
-  summary.userClassifications = {};
+  summary.userClassifications = {
+    "user:knownsilveruser": {
+      username: "KnownSilverUser",
+      classification: "blacklist",
+    },
+    "user:trusteduser": {
+      username: "TrustedUser",
+      classification: "whitelist",
+    },
+  };
 
   const html = buildPeriodReportHtml(summary, {
     enableUserClassificationEdit: true,
@@ -164,6 +202,12 @@ test("enables behavioral classification controls in period reports", () => {
   assert.match(html, /Comportamento atípico — usuários fora das contas cinzas/);
   assert.match(html, /data-user-classification-form/);
   assert.match(html, /report-user-classification/);
+  assert.match(html, /Classificação no período/);
+  assert.match(html, /Sinal combinado \(pontual\)/);
+  assert.match(html, /Maior pontuação diária/);
+  assert.match(html, /Blacklist · revisar/);
+  assert.match(html, /Whitelist · no final/);
+  assert.match(html, /pontuação automática inalterada/);
   assert.match(html, /<h2>Segurança<\/h2>/);
 });
 
@@ -226,7 +270,9 @@ test("renders rich leak-day presence details across the full card", () => {
     daily: {
       leakFlagged: true,
       leakNote: "Conferir <script>alert(1)</script>",
-      leakSite: "Onscreens <script>",
+      leakSite: "Onscreens <script>, Forum",
+      leakPublishedAt: Date.parse("2026-11-20T19:30:00-03:00"),
+      presenceSnapshotStatus: "partial",
       userVisitEvents: [
         { username: "User A", type: "entry", timestamp: Date.parse("2026-11-20T21:00:00-03:00"), dateKey: "2026-11-20" },
         { username: "User A", type: "exit", timestamp: Date.parse("2026-11-20T21:15:00-03:00"), dateKey: "2026-11-20" },
@@ -255,7 +301,13 @@ test("renders rich leak-day presence details across the full card", () => {
   assert.match(html, /report-card--leak-marked/);
   assert.match(html, /data-leak-note maxlength="2000"/);
   assert.match(html, /data-leak-site maxlength="120"/);
+  assert.match(html, /data-leak-published-at/);
+  assert.match(html, /type="datetime-local"/);
+  assert.match(html, /Horário original da publicação/);
+  assert.match(html, /coleta parcial/);
   assert.match(html, /value="Onscreens &lt;script&gt;"/);
+  assert.match(html, /value="Forum"/);
+  assert.match(html, /Adicionar site/);
   assert.match(html, /Conferir &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
   assert.match(html, /Usuário<\/th><th>Classificação<\/th>/);
@@ -320,17 +372,29 @@ test("shows behavioral and gray-suspect signals in period leak presence", () => 
     dailyByDate: {
       [dateKey]: {
         leakFlagged: true,
-        behavioralAlerts: [{ username: "Usuário A" }],
-        suspectBots: [{ username: "Conta cinza B" }],
+        leakPublishedAt: Date.parse("2026-12-03T20:15:00-03:00"),
+        behavioralAlerts: [{
+          username: "fixture-behavior-user",
+          suspicionScore: 30,
+          scoreVersion: 2,
+          suspicionLevel: "Padrão de nome + transições repetidas",
+          signals: ["generic-name-pattern", "repeated-sync-transitions"],
+          observedAt: Date.parse("2026-12-03T20:20:00-03:00"),
+          syncExits: 1,
+          syncReturns: 1,
+          messages: 0,
+          tokens: 0,
+        }],
+        suspectBots: [{ username: "fixture-gray-user" }],
         userVisitEvents: [
-          { username: "Usuário A", type: "entry", timestamp: Date.parse("2026-12-03T20:10:00-03:00") },
-          { username: "Usuário A", type: "exit", timestamp: Date.parse("2026-12-03T20:25:00-03:00") },
-          { username: "Usuário A", type: "entry", timestamp: Date.parse("2026-12-03T20:40:00-03:00") },
-          { username: "Usuário A", type: "exit", timestamp: Date.parse("2026-12-03T20:55:00-03:00") },
+          { username: "fixture-behavior-user", type: "entry", timestamp: Date.parse("2026-12-03T20:10:00-03:00") },
+          { username: "fixture-behavior-user", type: "exit", timestamp: Date.parse("2026-12-03T20:25:00-03:00") },
+          { username: "fixture-behavior-user", type: "entry", timestamp: Date.parse("2026-12-03T20:40:00-03:00") },
+          { username: "fixture-behavior-user", type: "exit", timestamp: Date.parse("2026-12-03T20:55:00-03:00") },
         ],
         presentUsersSnapshot: [
-          { name: "Usuário A", league: "silver" },
-          { name: "Conta cinza B", league: "grey" },
+          { name: "fixture-behavior-user", league: "silver" },
+          { name: "fixture-gray-user", league: "grey" },
         ],
       },
     },
@@ -338,7 +402,12 @@ test("shows behavioral and gray-suspect signals in period leak presence", () => 
   const html = buildPeriodReportHtml(summary);
 
   assert.match(html, /Comportamento atípico \(1 dia\(s\)\)/);
-  assert.match(html, /Suspeita cinza \(1 dia\(s\)\)/);
+  assert.match(html, /Sinal automático em conta cinza \(1 dia\(s\)\)/);
+  assert.match(html, /padrão genérico no nome/);
+  assert.match(html, /entradas\/saídas sincronizadas repetidas/);
+  assert.match(html, /alerta 5 min depois do horário de publicação informado/);
+  assert.match(html, /escala atual<\/span> 30\/45/);
+  assert.match(html, /20:15/);
   assert.match(html, /03\/12 20:10/);
   assert.match(html, /03\/12 20:25/);
   assert.match(html, /03\/12 20:40/);
@@ -591,7 +660,7 @@ test("renders daily report details and escapes user content", () => {
   assert.match(html, /14:08: 4 pessoas listadas \(média\)/);
   assert.match(html, /Shows/);
   assert.match(html, /Show: Show privado de 10 min/);
-  assert.match(html, /Pico: 30/);
+  assert.match(html, /Maior pico: 30/);
   assert.match(html, /Ticket show/);
   assert.match(html, /Início do Ticket show/);
   assert.match(html, /Fim do Ticket show/);
@@ -997,6 +1066,90 @@ test("renders every insight without scrollable height limits", () => {
   assert.match(longHtml, /Sete/);
 });
 
+test("filters to users with confirmed presence only on leak days", () => {
+  const dateKeys = ["2026-12-03", "2026-12-04", "2026-12-05"];
+  const summary = buildPeriodReportSummary({
+    modelId: "model",
+    start: dateKeys[0],
+    end: dateKeys[2],
+    dateKeys: [dateKeys[1]],
+    allDateKeys: dateKeys,
+    selectedLeakSite: "sample-site",
+    dailyByDate: {
+      "2026-12-03": {
+        leakFlagged: false,
+        presenceSnapshotStatus: "complete",
+        presentUsersSnapshot: [{ name: "fixture-returning-user" }],
+      },
+      "2026-12-04": {
+        leakFlagged: true,
+        leakSites: ["sample-site", "second-site"],
+        presentUsersSnapshot: [
+          { name: "fixture-returning-user" },
+          { name: "fixture-exclusive-user" },
+        ],
+      },
+      "2026-12-05": {
+        leakFlagged: true,
+        leakSite: "other-site",
+        presentUsersSnapshot: [{ name: "fixture-exclusive-user" }],
+      },
+    },
+  });
+  summary.leakSiteOptions = ["sample-site"];
+  summary.selectedLeakSite = "sample-site";
+  summary.leakPresenceFilter = "only-leak-days";
+
+  const html = buildPeriodReportHtml(summary);
+  const incidentCard = html.match(
+    /<section class="report-card report-card--incident-presence">[\s\S]*?<\/section>/,
+  )?.[0];
+
+  assert.ok(incidentCard);
+  assert.match(incidentCard, /<option value="only-leak-days"(?: selected)?[^>]*>Só aparece nos registros dos dias com vazamento<\/option>/);
+  assert.match(incidentCard, /exibindo 1 de 2/);
+  assert.match(incidentCard, /1 só nos registros dos dias com vazamento e cobertura completa/);
+  assert.match(incidentCard, /1 também em dias sem vazamento/);
+  assert.match(incidentCard, /0 inconclusivas por cobertura insuficiente/);
+  assert.match(incidentCard, /fixture-exclusive-user/);
+  assert.doesNotMatch(incidentCard, /fixture-returning-user/);
+  assert.match(incidentCard, /sample-site, second-site/);
+  assert.match(incidentCard, /O site selecionado inclui o dia mesmo quando há vários sites/);
+  assert.match(incidentCard, /“Não” indica ausência nos snapshots completos, não ausência real/);
+});
+
+test("collapses multiple presence dates and keeps them available on demand", () => {
+  const dateKeys = ["2026-12-04", "2026-12-05"];
+  const summary = buildPeriodReportSummary({
+    modelId: "model",
+    start: dateKeys[0],
+    end: dateKeys[1],
+    dateKeys,
+    allDateKeys: dateKeys,
+    dailyByDate: Object.fromEntries(dateKeys.map((dateKey) => [
+      dateKey,
+      {
+        leakFlagged: true,
+        presenceSnapshotStatus: "complete",
+        presentUsersSnapshot: [{ name: "fixture-multi-day-user" }],
+      },
+    ])),
+  });
+  const html = buildPeriodReportHtml(summary);
+  const incidentCard = html.match(
+    /<section class="report-card report-card--incident-presence">[\s\S]*?<\/section>/,
+  )?.[0];
+  const userRow = incidentCard?.match(
+    /<tr>\s*<td>fixture-multi-day-user<\/td>[\s\S]*?<\/tr>/,
+  )?.[0];
+
+  assert.ok(userRow);
+  assert.match(
+    userRow,
+    /<details class="report-visit-event-details"><summary>2 <span data-scm-i18n>dias<\/span><\/summary><div>05\/12\/2026<\/div><div>04\/12\/2026<\/div><\/details>/,
+  );
+});
+
 test("renders period totals and weekday summaries", () => {
   const html = buildPeriodReportHtml({
     modelId: "model-a",
@@ -1243,27 +1396,50 @@ test("renders period totals and weekday summaries", () => {
     const summary = buildPeriodReportSummary({
       modelId: "model-a",
       start: "2026-12-03",
-      end: "2026-12-04",
+      end: "2026-12-05",
       dateKeys: ["2026-12-04"],
-      allDateKeys: ["2026-12-03", "2026-12-04"],
+      allDateKeys: ["2026-12-03", "2026-12-04", "2026-12-05"],
       dailyByDate: {
         "2026-12-03": {
           leakFlagged: false,
+          presenceSnapshotStatus: "complete",
           presentUsersSnapshot: [{ name: "Ana" }],
         },
         "2026-12-04": {
           leakFlagged: true,
-          leakSite: "Onscreens",
+          leakSites: ["Onscreens", "Forum"],
+          userVisitEvents: [
+            { username: "Ana", type: "entry", timestamp: 1796429700000 },
+            { username: "Ana", type: "exit", timestamp: 1796430300000 },
+          ],
           behavioralAlerts: [{
             username: "KnownSilverUser",
             suspicionScore: 50,
             suspicionLevel: "Alto",
             league: "silver",
           }],
-          presentUsersSnapshot: [{ name: "Ana" }, { name: "Bia" }],
+          presentUsersSnapshot: [
+            { name: "Ana" },
+            { name: "Bia" },
+            { name: "BlacklistedUser" },
+            { name: "TrustedUser" },
+            { name: "QuietUser", tokens: 0, messages: 0 },
+            { name: "PartialUser", tokens: 0 },
+          ],
+        },
+        "2026-12-05": {
+          leakFlagged: true,
+          leakSite: "Forum",
+          presenceSnapshotStatus: "complete",
+          presentUsersSnapshot: [{ name: "Ana" }],
         },
       },
+      selectedLeakSite: "Onscreens",
     });
+    summary.userClassifications = {
+      "user:trusteduser": { username: "TrustedUser", classification: "whitelist" },
+      "user:blacklisteduser": { username: "BlacklistedUser", classification: "blacklist" },
+    };
     summary.leakSiteOptions = ["Onscreens"];
     summary.selectedLeakSite = "Onscreens";
     const html = buildPeriodReportHtml(summary);
@@ -1276,11 +1452,36 @@ test("renders period totals and weekday summaries", () => {
     assert.ok(behavioralCard);
     assert.doesNotMatch(behavioralCard, /Usuários presentes em dias com incidente/);
     assert.match(html, /data-leak-site-filter/);
-    assert.match(html, /<th>Sites<\/th>/);
-    assert.match(html, /<td>Onscreens<\/td>/);
-    assert.match(html, /Esteve em dia sem incidente\?/);
-    assert.match(html, /Sim — 03\/12\/2026/);
-    assert.match(html, />Não</);
+    assert.match(html, /data-leak-presence-filter/);
+    assert.match(html, /<th>Site filtrado \/ outros<\/th>/);
+    assert.match(html, /Onscreens<details class="report-visit-event-details"><summary>\+1 outro\(s\) site\(s\)<\/summary>/);
+    assert.match(html, /04\/12\/2026 · Forum/);
+    assert.match(html, /Presença fora do recorte\?/);
+    assert.match(html, /Sim — 2 dia\(s\) fora/);
+    assert.match(html, /05\/12\/2026 · outro site: Forum/);
+    assert.match(html, /Não — só nos dias com vazamento de Onscreens/);
+    assert.match(html, /1\/1 \(100%\)/);
+    assert.match(html, /Não — só nos dias com vazamento de Onscreens/);
+    const incidentCard = html.match(
+      /<section class="report-card report-card--incident-presence">[\s\S]*?<\/section>/,
+    )?.[0];
+    assert.ok(incidentCard);
+    assert.ok(incidentCard.indexOf("BlacklistedUser") < incidentCard.indexOf("Ana"));
+    assert.ok(incidentCard.indexOf("Ana") < incidentCard.indexOf("TrustedUser"));
+    assert.match(
+      html,
+      /<details class="report-visit-event-details"><summary>04\/12\/2026<\/summary>/,
+    );
+    const strictFilterHtml = buildPeriodReportHtml({
+      ...summary,
+      leakPresenceFilter: "zero-interactions-only-leak-days",
+    });
+    const strictFilterCard = strictFilterHtml.match(
+      /<section class="report-card report-card--incident-presence">[\s\S]*?<\/section>/,
+    )?.[0];
+    assert.ok(strictFilterCard);
+    assert.match(strictFilterCard, /QuietUser/);
+    assert.doesNotMatch(strictFilterCard, /PartialUser|BlacklistedUser|TrustedUser|Ana/);
   });
 
   assert.match(html, /450 tk/);
@@ -1446,7 +1647,7 @@ test("renders period totals and weekday summaries", () => {
   assert.match(html, /Comparação da média de espectadores/);
   assert.match(html, /Insights do período/);
   assert.match(html, /Houve registros em 3 de 3 dias do período \(100%\): 18\/11\/2026, 19\/11\/2026 e 20\/11\/2026/);
-  assert.match(html, /O melhor dia foi 20\/11\/2026, concentrando 49% dos tokens do período/);
+  assert.match(html, /O melhor dia foi 18\/11\/2026, concentrando 49% dos tokens do período/);
   assert.match(html, /Dados de público foram registrados em 1 de 3 dias/);
   assert.match(html, /14h concentrou 75% dos tokens contabilizados por hora/);
   assert.match(html, /Quarta teve média diária 20% acima da média de dias ativos/);
@@ -1830,7 +2031,7 @@ test("renders a focused live report with an optional live comparison", () => {
   assert.match(html, /A média de 12 espectadores equivaleu a 40% do pico de 30/);
   assert.match(html, /Ganhos por intervalo da live/);
   assert.match(html, /Shows registrados nesta live/);
-  assert.match(html, /Pico: 30/);
+  assert.match(html, /Maior pico: 30/);
   assert.match(html, /TicketUser/);
   assert.match(html, /GroupUser/);
   assert.match(html, /Ticket show/);

@@ -1,4 +1,4 @@
-SC MONITOR - VERSÃO 5.2.1
+SC MONITOR - VERSÃO 5.2.2
 ========================================================================
 
        Painel Local de Audiência, Chat, Gorjetas, Metas e Moderação
@@ -8,8 +8,10 @@ SC MONITOR - VERSÃO 5.2.1
 
 O SC Monitor é uma extensão para navegadores Chromium que monitora, em tempo
 real, a atividade das salas do Stripchat. Os dados são processados e guardados
-localmente no navegador. A versão 5.2.1 aprimora os relatórios de dias com
-incidente, incluindo observações, tempo e visitas específicos de cada dia e a
+localmente no navegador. A versão 5.2.2 refina os indicadores de comportamento
+e a verificação de cobertura da presença, além de compactar a lista de dias
+presentes. A versão 5.2.1 aprimora os relatórios de dias com incidente,
+incluindo observações, tempo e visitas específicos de cada dia e a
 identificação de usuários também presentes em dias sem incidente. A versão
 5.2.0 adicionou a marcação investigativa e a lista detalhada de presença.
 Também amplia os relatórios e recursos de segurança com alertas heurísticos de
@@ -21,10 +23,16 @@ versão 5.0.3 e as melhorias analíticas da versão 5.0.
 [Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 
 ------------------------------------------------------------------------
-📌 NOVIDADES DA VERSÃO 5.2.1
+📌 NOVIDADES DA VERSÃO 5.2.2
 ------------------------------------------------------------------------
 
 RELATÓRIOS E SEGURANÇA CENTRADOS NO USUÁRIO
+
+   - Vários dias presentes ficam recolhidos em um contador expansível. A
+     classificação comportamental combina sinais independentes e exibe suas
+     evidências e horários; pontuações antigas são identificadas como legadas.
+     Cobertura parcial ou não verificada não confirma ausência, e o horário
+     original da publicação fica separado do momento em que o dia foi marcado.
 
    - Nos relatórios, um dia pode ser marcado como associado a um vazamento de
      vídeo, com campos de site e observações. No relatório por período, é possível
@@ -487,7 +495,7 @@ CONTROLES DO PAINEL
 
 ```text
 site_monitor/
-├── manifest.json            # Configuração do Manifest V3 da extensão (v5.2.1)
+├── manifest.json            # Configuração do Manifest V3 da extensão (v5.2.2)
 ├── README.md                # Documentação principal do projeto
 ├── README.en.md             # Documentação em inglês
 ├── README.es.md             # Documentação em espanhol

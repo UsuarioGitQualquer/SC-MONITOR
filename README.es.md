@@ -1,4 +1,4 @@
-SC MONITOR - VERSIÓN 5.2.1
+SC MONITOR - VERSIÓN 5.2.2
 ========================================================================
 
        Panel local de audiencia, chat, propinas, metas y moderación
@@ -8,9 +8,11 @@ SC MONITOR - VERSIÓN 5.2.1
 
 SC Monitor es una extensión para navegadores Chromium que supervisa en
 tiempo real la actividad de las salas de Stripchat. Los datos se procesan y
-se guardan localmente en el navegador. La versión 5.2.1 mejora los informes
-de días con incidente con observaciones, tiempo y visitas de cada día, e indica
-si los usuarios también estuvieron presentes en días sin incidente. La versión
+se guardan localmente en el navegador. La versión 5.2.2 mejora las señales de
+comportamiento y la verificación de cobertura de presencia, y permite contraer
+varias fechas de presencia. La versión 5.2.1 mejora los informes de días con
+incidente con observaciones, tiempo y visitas de cada día, e indica si los
+usuarios también estuvieron presentes en días sin incidente. La versión
 5.2.0 incorporó el marcado investigativo y la lista detallada de presencia.
 También amplía los informes y las funciones de seguridad con alertas
 heurísticas de comportamiento atípico, listas manuales de usuarios y registros
@@ -21,10 +23,16 @@ detección sin conexión de la versión 5.0.3 y las funciones analíticas de la 
 [Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 
 ------------------------------------------------------------------------
-📌 NOVEDADES DE LA VERSIÓN 5.2.1
+📌 NOVEDADES DE LA VERSIÓN 5.2.2
 ------------------------------------------------------------------------
 
 INFORMES Y SEGURIDAD CENTRADOS EN EL USUARIO
+
+   - Varias fechas de presencia se agrupan en un contador desplegable. Las
+     clasificaciones de comportamiento combinan señales independientes y
+     muestran sus evidencias y horarios; las puntuaciones antiguas se marcan
+     como heredadas. Las capturas parciales o no verificadas no confirman
+     ausencia, y la hora original de publicación se separa de la marca del día.
 
    - Los informes permiten marcar un día como asociado a un vídeo filtrado y
      guardar el sitio y las observaciones. Los informes por período permiten
@@ -514,7 +522,7 @@ CONTROLES DEL PANEL
 ```text
 site_monitor/
 
-├── manifest.json            # Configuración de la extensión Chromium Manifest V3 (v5.2.1)
+├── manifest.json            # Configuración de la extensión Chromium Manifest V3 (v5.2.2)
 ├── README.md                # Documentación principal del proyecto
 ├── README.en.md             # Documentación en inglés
 ├── README.es.md             # Documentación en español

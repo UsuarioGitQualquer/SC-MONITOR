@@ -20,6 +20,8 @@ test("translates shared interface labels to Spanish and English", () => {
   assert.equal(localizeText("Atualizar", "en"), "Refresh");
   assert.equal(localizeText("Filtrar por site", "es"), "Filtrar por sitio");
   assert.equal(localizeText("Filtrar por site", "en"), "Filter by site");
+  assert.equal(localizeText("dias", "es"), "días");
+  assert.equal(localizeText("dias", "en"), "days");
   assert.equal(localizeText("Todos os sites", "en"), "All sites");
   assert.equal(localizeText("Sites", "es"), "Sitios");
   assert.equal(localizeText("Salvar site e observação", "es"), "Guardar sitio y observación");
@@ -81,6 +83,60 @@ test("translates shared interface labels to Spanish and English", () => {
   assert.equal(localizeText("Classificação", "es"), "Clasificación");
   assert.equal(localizeText("Whitelist", "es"), "Lista blanca");
   assert.equal(localizeText("Blacklist", "en"), "Blacklist");
+  assert.equal(localizeText("Whitelist · no final", "en"), "Whitelist · at the end");
+  assert.equal(localizeText("Whitelist · no final", "es"), "Lista blanca · al final");
+  assert.equal(localizeText("Blacklist · revisar", "en"), "Blacklist · review");
+  assert.equal(
+    localizeText(
+      "Usuários na whitelist permanecem na lista, mas aparecem no final; a blacklist é priorizada para revisão, sem aumentar a pontuação.",
+      "en",
+    ),
+    "Users on the whitelist remain in the list, but appear at the end; the blacklist is prioritized for review without increasing the score.",
+  );
+  assert.equal(
+    localizeText("Presente em dia sem vazamento marcado?", "en"),
+    "Present on a day without a marked leak?",
+  );
+  assert.equal(localizeText("Presença fora do recorte?", "en"), "Presence outside the selected range?");
+  assert.equal(localizeText("Dias com vazamento", "es"), "Días con filtración");
+  assert.equal(localizeText("Site filtrado / outros", "en"), "Selected site / others");
+  assert.equal(localizeText("Filtrar usuários", "en"), "Filter users");
+  assert.equal(
+    localizeText("Sem tokens/mensagens e só nos dias com vazamento", "es"),
+    "Sin tokens/mensajes y solo en los días con filtración",
+  );
+  assert.equal(
+    localizeText("Só aparece nos registros dos dias com vazamento", "en"),
+    "Only recorded on leak days",
+  );
+  assert.equal(
+    localizeText(
+      "O site selecionado inclui o dia mesmo quando há vários sites. Para confirmar presença exclusiva em dias com vazamento, todos os outros dias precisam de snapshot marcado como completo. Snapshots parciais, antigos sem metadados ou ausentes deixam o resultado inconclusivo; isso não comprova ausência real.",
+      "en",
+    ),
+    "The selected site includes the date even when multiple sites are marked. To confirm presence only on leak days, every other day must have a snapshot marked complete. Partial, older snapshots without metadata, or missing snapshots make the result inconclusive; this does not prove absence.",
+  );
+  assert.equal(
+    localizeText(
+      "“Sim” indica presença fora do recorte selecionado — pode ser em outro dia com vazamento. “Não” indica ausência nos snapshots completos, não ausência real. “Sem dados” significa que há dias sem snapshot ou com cobertura parcial/não verificada. A comparação é por dia; não identifica em qual site a pessoa esteve quando vários foram marcados na mesma data.",
+      "en",
+    ),
+    "“Yes” indicates presence outside the selected scope — this may be on another leak day. “No” indicates absence from complete snapshots, not actual absence. “No data” means some days lack snapshots or have partial/unverified coverage. Comparison is by day and cannot identify which site the person visited when multiple sites were marked on the same date.",
+  );
+  assert.equal(
+    localizeText(
+      "Filtros sem tokens ou mensagens exigem dados completos em todos os dias selecionados; dados ausentes não são tratados como zero.",
+      "en",
+    ),
+    "Filters for no tokens or messages require complete data for every selected day; missing data is not treated as zero.",
+  );
+  assert.equal(
+    localizeText(
+      "“Sim” indica presença em outra data — em outro site ou sem vazamento marcado. “Não” indica snapshots completos sem a pessoa nessas outras datas. “Sem dados” significa cobertura incompleta. A comparação é por dia; não identifica em qual site a pessoa esteve quando vários foram marcados na mesma data.",
+      "en",
+    ),
+    "“Yes” indicates presence on another date — at another site or with no leak marked. “No” indicates complete snapshots without the person on those other dates. “No data” means coverage is incomplete. Comparison is by day; it cannot tell which site the person visited when multiple sites were marked on the same date.",
+  );
   assert.equal(localizeText("Salvando classificação…", "en"), "Saving classification…");
   assert.equal(localizeText("Entradas no show:", "en"), "Times entered:");
   assert.equal(

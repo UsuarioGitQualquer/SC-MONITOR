@@ -25,6 +25,7 @@ import {
   dateKeyToUtcDate,
   filterDateKeysByLeakSite,
   formatHistoryDate,
+  normalizeLeakSites,
   getLeakSiteOptions,
   mergeDailyReportBuckets,
   listHistoryEntriesForModel,
@@ -115,6 +116,7 @@ let selectedSessionBId = "";
 let sessionComparisonCleared = false;
 let manualEntryDraft = null;
 let selectedLeakSite = "";
+let selectedLeakPresenceFilter = "all";
 let availableLeakSites = [];
 
 function readStorage(keys) {
@@ -1109,6 +1111,8 @@ async function renderPeriodReport(modelId) {
     allDateKeys,
     presenceHistoryDateKeys,
     dailyByDate,
+    userClassifications,
+    selectedLeakSite,
     granularity: elements.periodGranularity.value,
   });
   if (selectedLeakSite) {
@@ -1121,6 +1125,8 @@ async function renderPeriodReport(modelId) {
       allDateKeys,
       presenceHistoryDateKeys,
       dailyByDate,
+      userClassifications,
+      selectedLeakSite,
       granularity: elements.periodGranularity.value,
     });
     summary.leakFlaggedDays = leakSiteSummary.leakFlaggedDays;
@@ -1128,6 +1134,7 @@ async function renderPeriodReport(modelId) {
   }
   summary.leakSiteOptions = availableLeakSites;
   summary.selectedLeakSite = selectedLeakSite;
+  summary.leakPresenceFilter = selectedLeakPresenceFilter;
   summary.userClassifications = userClassifications;
   const comparisonSummary = comparePeriods
     ? buildPeriodReportSummary({
@@ -1139,6 +1146,7 @@ async function renderPeriodReport(modelId) {
       allDateKeys: allComparisonDateKeys,
       presenceHistoryDateKeys: comparisonPresenceHistoryDateKeys,
       dailyByDate: comparisonDailyByDate,
+      userClassifications,
       granularity: elements.periodGranularity.value,
     })
     : null;
@@ -1423,8 +1431,10 @@ async function setLeakFlagForDay(modelId, dateKey, flagged) {
         ...(snapshotBucket && typeof snapshotBucket === "object" ? snapshotBucket : {}),
         leakFlagged: daily.leakFlagged,
         leakFlaggedAt: daily.leakFlaggedAt,
+        leakPublishedAt: Math.max(0, Number(daily.leakPublishedAt) || 0),
         leakNote: String(daily.leakNote || "").slice(0, 2000),
         leakSite: String(daily.leakSite || "").slice(0, 120),
+        leakSites: normalizeLeakSites(daily.leakSites || daily.leakSite),
       };
       snapshot.dailyBuckets = dailyBuckets;
       updates[snapshotKey] = snapshot;
@@ -1434,7 +1444,7 @@ async function setLeakFlagForDay(modelId, dateKey, flagged) {
   await writeStorage(updates);
 }
 
-async function saveLeakDetailsForDay(modelId, dateKey, note, site) {
+async function saveLeakDetailsForDay(modelId, dateKey, note, sites, publishedAtInput) {
   if (!modelId || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
     throw new Error("Modelo ou data inválida.");
   }
@@ -1461,7 +1471,18 @@ async function saveLeakDetailsForDay(modelId, dateKey, note, site) {
     throw new Error("Marque o dia antes de salvar uma observação.");
   }
   const normalizedNote = String(note || "").slice(0, 2000);
-  const normalizedSite = String(site || "").trim().slice(0, 120);
+  const publishedAtValue = String(publishedAtInput || "").trim();
+  const leakPublishedAt = publishedAtValue
+    ? new Date(publishedAtValue).getTime()
+    : 0;
+  if (publishedAtValue && !Number.isFinite(leakPublishedAt)) {
+    throw new Error("Horário original da publicação inválido.");
+  }
+  if (Array.isArray(sites) && sites.length > 10) {
+    throw new Error("É possível adicionar até 10 sites por dia.");
+  }
+  const normalizedSites = normalizeLeakSites(sites);
+  const normalizedSite = normalizedSites.join(", ").slice(0, 120);
   const updates = {};
 
   modelIds.forEach((id) => {
@@ -1474,6 +1495,8 @@ async function saveLeakDetailsForDay(modelId, dateKey, note, site) {
       leakFlagged: true,
       leakNote: normalizedNote,
       leakSite: normalizedSite,
+      leakSites: normalizedSites,
+      leakPublishedAt,
     };
     daily.leakFlaggedAt = Number(daily.leakFlaggedAt) || Date.now();
     updates[storageKey] = daily;
@@ -1491,8 +1514,10 @@ async function saveLeakDetailsForDay(modelId, dateKey, note, site) {
           : {}),
         leakFlagged: true,
         leakFlaggedAt: daily.leakFlaggedAt,
+        leakPublishedAt,
         leakNote: normalizedNote,
         leakSite: normalizedSite,
+        leakSites: normalizedSites,
       };
       snapshot.dailyBuckets = dailyBuckets;
       updates[snapshotKey] = snapshot;
@@ -2069,6 +2094,13 @@ elements.workspace.addEventListener("change", (event) => {
     return;
   }
 
+  const leakPresenceFilter = event.target.closest("[data-leak-presence-filter]");
+  if (leakPresenceFilter) {
+    selectedLeakPresenceFilter = leakPresenceFilter.value;
+    renderSelectedReport().catch(showRenderError);
+    return;
+  }
+
   const form = event.target.closest("[data-manual-entry-form]");
   if (form) {
     if (["scope", "kind", "showId"].includes(event.target.name)) {
@@ -2181,21 +2213,57 @@ elements.workspace.addEventListener("submit", (event) => {
     });
 });
 elements.workspace.addEventListener("click", (event) => {
+  const addLeakSiteButton = event.target.closest(".report-add-leak-site");
+  if (addLeakSiteButton) {
+    const siteList = elements.workspace.querySelector("[data-leak-sites]");
+    const siteInputs = siteList?.querySelectorAll("[data-leak-site]") || [];
+    if (!siteList || siteInputs.length >= 10) return;
+    const index = siteInputs.length + 1;
+    siteList.insertAdjacentHTML("beforeend", `
+      <div class="report-leak-site-entry">
+        <input class="report-leak-note__input report-leak-note__site"
+          data-leak-site maxlength="120" placeholder="Ex.: Onscreens" aria-label="Site ${index}">
+        <button type="button" class="secondary report-remove-leak-site"
+          aria-label="Remover site ${index}">Remover</button>
+      </div>
+    `);
+    if (siteInputs.length + 1 >= 10) addLeakSiteButton.disabled = true;
+    const updatedInputs = siteList.querySelectorAll("[data-leak-site]");
+    updatedInputs[updatedInputs.length - 1]?.focus();
+    return;
+  }
+
+  const removeLeakSiteButton = event.target.closest(".report-remove-leak-site");
+  if (removeLeakSiteButton) {
+    const siteList = elements.workspace.querySelector("[data-leak-sites]");
+    const siteEntry = removeLeakSiteButton.closest(".report-leak-site-entry");
+    const siteInputs = siteList?.querySelectorAll("[data-leak-site]") || [];
+    if (siteList && siteEntry && siteInputs.length > 1) {
+      siteEntry.remove();
+      const addButton = elements.workspace.querySelector(".report-add-leak-site");
+      if (addButton) addButton.disabled = false;
+    }
+    return;
+  }
+
   const saveLeakNoteButton = event.target.closest(".report-save-leak-note");
   if (saveLeakNoteButton) {
     const modelId = saveLeakNoteButton.dataset.modelId || "";
     const dateKey = saveLeakNoteButton.dataset.dateKey || "";
     const noteInput = elements.workspace.querySelector("[data-leak-note]");
-    const siteInput = elements.workspace.querySelector("[data-leak-site]");
+    const publishedAtInput = elements.workspace.querySelector("[data-leak-published-at]");
+    const siteInputs = elements.workspace.querySelectorAll("[data-leak-site]");
+    const sites = Array.from(siteInputs, (input) => input.value);
     saveLeakNoteButton.disabled = true;
     saveLeakDetailsForDay(
       modelId,
       dateKey,
       noteInput?.value || "",
-      siteInput?.value || "",
+      sites,
+      publishedAtInput?.value || "",
     )
       .then(async () => {
-        setStatus("Observação e site salvos.");
+        setStatus("Observação e sites salvos.");
         await renderSelectedReport();
       })
       .catch((error) => {

@@ -1,4 +1,4 @@
-SC MONITOR - VERSION 5.2.1
+SC MONITOR - VERSION 5.2.2
 ========================================================================
 
        Local audience, chat, tips, goals, and moderation dashboard
@@ -8,9 +8,11 @@ SC MONITOR - VERSION 5.2.1
 
 SC Monitor is a Chromium browser extension that monitors activity in
 Stripchat rooms in real time. Data is processed and stored locally in the
-browser. Version 5.2.1 improves incident-day reports with notes, daily visit
-counts and time, and an indicator for users also present on non-incident days.
-Version 5.2.0 introduced incident-day marking and detailed presence lists. It
+browser. Version 5.2.2 refines behavior signals and presence-coverage checks,
+and makes multiple presence dates collapsible. Version 5.2.1 improves
+incident-day reports with notes, daily visit counts and time, and an indicator
+for users also present on non-incident days. Version 5.2.0 introduced
+incident-day marking and detailed presence lists. It
 also expands reports and safety features with heuristic behavior alerts, manual
 user lists, and moderation records grouped by user. It improves combined earnings
 and audience charts. It retains the offline
@@ -19,10 +21,16 @@ detection improvements from 5.0.3 and the analytics introduced in 5.0.
 [Português](README.md) | [English](README.en.md) | [Español](README.es.md)
 
 ------------------------------------------------------------------------
-📌 VERSION 5.2.1 HIGHLIGHTS
+📌 VERSION 5.2.2 HIGHLIGHTS
 ------------------------------------------------------------------------
 
 USER-CENTERED REPORTS AND SAFETY
+
+   - Multiple presence dates are collapsed behind an expandable count.
+     Behavioral classifications require combined independent signals and show
+     their evidence and timestamps; older scores are identified as legacy.
+     Partial or unverified snapshots do not confirm absence, and the original
+     publication time is kept separate from when the day was flagged.
 
    - Reports allow marking a day as associated with a leaked video and saving
      its site and notes. Period reports can filter marked days by site. The
@@ -465,7 +473,7 @@ PANEL CONTROLS
 ```text
 site_monitor/
 
-├── manifest.json            # Chromium Manifest V3 extension configuration (v5.2.1)
+├── manifest.json            # Chromium Manifest V3 extension configuration (v5.2.2)
 ├── README.md                # Main project documentation
 ├── README.en.md             # English documentation
 ├── README.es.md             # Spanish documentation

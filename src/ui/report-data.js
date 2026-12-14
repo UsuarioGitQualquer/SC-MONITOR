@@ -5,6 +5,7 @@ import {
   normalizeMinuteBuckets,
 } from "./chart-data.js";
 import { getDailyBucketTokenTotal } from "../core/state.js";
+import { getUserClassification } from "../core/user-classifications.js";
 
 const MAX_PERIOD_REPORT_DAYS = 400;
 
@@ -514,11 +515,46 @@ export function mergeDailyReportBuckets(dailies = []) {
     .map((daily) => String(daily?.leakNote || "").trim())
     .filter(Boolean)
     .slice(-1)[0] || "";
+  const publishedAtValues = Array.from(new Set(sources
+    .map((daily) => Number(daily?.leakPublishedAt) || 0)
+    .filter((timestamp) => timestamp > 0)));
+  if (sources.some((daily) =>
+    Object.prototype.hasOwnProperty.call(daily, "leakPublishedAt"))) {
+    merged.leakPublishedAt = publishedAtValues.length === 1
+      ? publishedAtValues[0]
+      : 0;
+  }
   merged.leakSite = sources
     .map((daily) => String(daily?.leakSite || "").trim())
     .filter(Boolean)
     .slice(-1)[0]
     ?.slice(0, 120) || "";
+  merged.leakSites = normalizeLeakSites(sources.flatMap(getLeakSites));
+  if (sources.some((daily) =>
+    Object.prototype.hasOwnProperty.call(daily, "presenceSnapshotStatus"))) {
+    const coverageStatuses = sources.map((daily) =>
+      daily?.presenceSnapshotStatus === "complete" ||
+        daily?.presenceSnapshotStatus === "partial"
+        ? daily.presenceSnapshotStatus
+        : "unknown");
+    merged.presenceSnapshotStatus = coverageStatuses.includes("partial")
+      ? "partial"
+      : coverageStatuses.every((status) => status === "complete")
+        ? "complete"
+        : "unknown";
+    merged.presenceSnapshotUsersCount = Math.max(
+      0,
+      ...sources.map((daily) => Number(daily?.presenceSnapshotUsersCount) || 0),
+    );
+    merged.presenceSnapshotExpectedUsers = Math.max(
+      0,
+      ...sources.map((daily) => Number(daily?.presenceSnapshotExpectedUsers) || 0),
+    );
+    merged.presenceSnapshotCapturedAt = Math.max(
+      0,
+      ...sources.map((daily) => Number(daily?.presenceSnapshotCapturedAt) || 0),
+    );
+  }
 
   merged.largestTip = sources
     .map((daily) => daily.largestTip)
@@ -554,14 +590,49 @@ export function mergeDailyReportBuckets(dailies = []) {
   return merged;
 }
 
+const MAX_LEAK_SITES = 10;
+
+export function normalizeLeakSites(value) {
+  const entries = Array.isArray(value)
+    ? value
+    : String(value || "").split(/[,;\n]+/);
+  const sites = new Map();
+  entries.forEach((entry) => {
+    const site = String(entry || "").trim().slice(0, 120);
+    const normalized = site.toLocaleLowerCase();
+    if (site && !sites.has(normalized) && sites.size < MAX_LEAK_SITES) {
+      sites.set(normalized, site);
+    }
+  });
+  return Array.from(sites.values());
+}
+
+export function getLeakSites(daily) {
+  const storedSites = normalizeLeakSites(daily?.leakSites);
+  return storedSites.length
+    ? storedSites
+    : normalizeLeakSites(daily?.leakSite);
+}
+
+function getPresenceSnapshotStatus(daily) {
+  const hasPresenceSnapshot = Array.isArray(daily?.presentUsersSnapshot) ||
+    Array.isArray(daily?.topUsersSnapshot);
+  if (!hasPresenceSnapshot) return "missing";
+  return daily?.presenceSnapshotStatus === "complete" ||
+    daily?.presenceSnapshotStatus === "partial"
+    ? daily.presenceSnapshotStatus
+    : "unknown";
+}
+
 export function getLeakSiteOptions(dateKeys, dailyByDate) {
   const sites = new Map();
   (Array.isArray(dateKeys) ? dateKeys : []).forEach((dateKey) => {
     const daily = dailyByDate?.[dateKey];
-    const site = String(daily?.leakSite || "").trim().slice(0, 120);
-    if (daily?.leakFlagged !== true || !site) return;
-    const normalized = site.toLocaleLowerCase();
-    if (!sites.has(normalized)) sites.set(normalized, site);
+    if (daily?.leakFlagged !== true) return;
+    getLeakSites(daily).forEach((site) => {
+      const normalized = site.toLocaleLowerCase();
+      if (!sites.has(normalized)) sites.set(normalized, site);
+    });
   });
   return Array.from(sites.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
@@ -572,8 +643,20 @@ export function filterDateKeysByLeakSite(dateKeys, dailyByDate, site) {
   return dateKeys.filter((dateKey) => {
     const daily = dailyByDate?.[dateKey];
     return daily?.leakFlagged === true &&
-      String(daily.leakSite || "").trim().toLocaleLowerCase() === normalizedSite;
+      getLeakSites(daily).some((entry) =>
+        entry.toLocaleLowerCase() === normalizedSite
+      );
   });
+}
+
+export function getPeriodBehaviorClassification(days, suspicionScore) {
+  const observedDays = Math.max(0, Number(days) || 0);
+  const score = Math.min(45, Math.max(0, Number(suspicionScore) || 0));
+  if (observedDays >= 5) return "Recorrência alta";
+  if (observedDays >= 3) return "Recorrente";
+  if (observedDays >= 2) return "Repetido";
+  if (score >= 30) return "Sinal combinado (pontual)";
+  return "Sinal pontual";
 }
 
 function getSaoPauloDateParts(timestamp) {
@@ -1739,6 +1822,8 @@ export function buildPeriodReportSummary({
   allDateKeys = null,
   presenceHistoryDateKeys = null,
   dailyByDate = {},
+  userClassifications = {},
+  selectedLeakSite = "",
   granularity = "day",
 }) {
   deriveDailyPresenceFromCumulativeSnapshots(
@@ -1823,12 +1908,41 @@ export function buildPeriodReportSummary({
   const dayBars = [];
   const leakFlaggedDays = [];
   const leakPresenceMap = new Map();
-  const leakUnmarkedDateKeys = (Array.isArray(allDateKeys) ? allDateKeys : dateKeys)
+  const periodPresenceDateKeys = Array.isArray(allDateKeys) ? allDateKeys : dateKeys;
+  const selectedLeakSiteKey = String(selectedLeakSite || "").trim().toLocaleLowerCase();
+  const selectedLeakDateKeys = selectedLeakSiteKey
+    ? filterDateKeysByLeakSite(periodPresenceDateKeys, dailyByDate, selectedLeakSiteKey)
+    : periodPresenceDateKeys.filter((dateKey) => dailyByDate[dateKey]?.leakFlagged === true);
+  const selectedLeakDateSet = new Set(selectedLeakDateKeys);
+  const outsideSelectedLeakDateKeys = selectedLeakSiteKey
+    ? periodPresenceDateKeys.filter((dateKey) => !selectedLeakDateSet.has(dateKey))
+    : periodPresenceDateKeys.filter((dateKey) => dailyByDate[dateKey]?.leakFlagged !== true);
+  const otherSiteIncidentDateKeys = selectedLeakSiteKey
+    ? outsideSelectedLeakDateKeys.filter((dateKey) => dailyByDate[dateKey]?.leakFlagged === true)
+    : [];
+  const otherSiteIncidentSitesByDate = Object.fromEntries(
+    otherSiteIncidentDateKeys.map((dateKey) => [
+      dateKey,
+      getLeakSites(dailyByDate[dateKey]).filter(
+        (site) => site.toLocaleLowerCase() !== selectedLeakSiteKey,
+      ),
+    ]),
+  );
+  const outsideSelectedLeakCompleteDateCount = outsideSelectedLeakDateKeys.filter((dateKey) =>
+    getPresenceSnapshotStatus(dailyByDate[dateKey]) === "complete").length;
+  const leakUnmarkedDateKeys = periodPresenceDateKeys
     .filter((dateKey) => dailyByDate[dateKey]?.leakFlagged !== true);
   const leakUnmarkedCompleteDateCount = leakUnmarkedDateKeys.filter((dateKey) =>
-    Array.isArray(dailyByDate[dateKey]?.presentUsersSnapshot)).length;
+    getPresenceSnapshotStatus(dailyByDate[dateKey]) === "complete").length;
+  const leakUnmarkedPartialDateCount = leakUnmarkedDateKeys.filter((dateKey) =>
+    getPresenceSnapshotStatus(dailyByDate[dateKey]) === "partial").length;
+  const leakUnmarkedUnknownDateCount = leakUnmarkedDateKeys.filter((dateKey) =>
+    getPresenceSnapshotStatus(dailyByDate[dateKey]) === "unknown").length;
+  const leakUnmarkedMissingDateCount = leakUnmarkedDateKeys.filter((dateKey) =>
+    getPresenceSnapshotStatus(dailyByDate[dateKey]) === "missing").length;
   const leakUnmarkedPresenceMap = new Map();
-  leakUnmarkedDateKeys.forEach((dateKey) => {
+  const otherSiteIncidentPresenceMap = new Map();
+  const addPresenceByDate = (presenceMap, dateKey) => {
     const daily = dailyByDate[dateKey] || {};
     const users = Array.isArray(daily.presentUsersSnapshot)
       ? daily.presentUsersSnapshot
@@ -1839,10 +1953,16 @@ export function buildPeriodReportSummary({
       const name = String(user?.name || "").trim();
       if (!name) return;
       const key = name.toLocaleLowerCase();
-      const presentDates = leakUnmarkedPresenceMap.get(key) || [];
+      const presentDates = presenceMap.get(key) || [];
       if (!presentDates.includes(dateKey)) presentDates.push(dateKey);
-      leakUnmarkedPresenceMap.set(key, presentDates);
+      presenceMap.set(key, presentDates);
     });
+  };
+  leakUnmarkedDateKeys.forEach((dateKey) => {
+    addPresenceByDate(leakUnmarkedPresenceMap, dateKey);
+  });
+  otherSiteIncidentDateKeys.forEach((dateKey) => {
+    addPresenceByDate(otherSiteIncidentPresenceMap, dateKey);
   });
   const durationDayBars = [];
   const bruteDurationDayBars = [];
@@ -1909,6 +2029,30 @@ export function buildPeriodReportSummary({
       const dailyGraySuspectNames = new Set(dailyGraySuspects
         .map((suspect) => String(suspect?.username || "").trim().toLocaleLowerCase())
         .filter(Boolean));
+      const dailyBehavioralDetailsByUser = new Map();
+      dailyBehavioralAlerts.forEach((alert) => {
+        const key = String(alert?.username || "").trim().toLocaleLowerCase();
+        if (!key) return;
+        const details = dailyBehavioralDetailsByUser.get(key) || [];
+        details.push({
+          ...alert,
+          dateKey,
+          publishedAt: Number(daily.leakPublishedAt) || 0,
+        });
+        dailyBehavioralDetailsByUser.set(key, details);
+      });
+      const dailyGrayDetailsByUser = new Map();
+      dailyGraySuspects.forEach((suspect) => {
+        const key = String(suspect?.username || "").trim().toLocaleLowerCase();
+        if (!key) return;
+        const details = dailyGrayDetailsByUser.get(key) || [];
+        details.push({
+          ...suspect,
+          dateKey,
+          publishedAt: Number(daily.leakPublishedAt) || 0,
+        });
+        dailyGrayDetailsByUser.set(key, details);
+      });
       const dailyVisitEventsByUser = new Map();
       (Array.isArray(daily.userVisitEvents) ? daily.userVisitEvents : []).forEach((event) => {
         const key = String(event?.username || "").trim().toLocaleLowerCase();
@@ -1923,9 +2067,9 @@ export function buildPeriodReportSummary({
         dateKey,
         label: shortDate,
         flaggedAt: Math.max(0, Number(daily.leakFlaggedAt) || 0),
+        publishedAt: Math.max(0, Number(daily.leakPublishedAt) || 0),
         note: String(daily.leakNote || "").slice(0, 2000),
-        site: String(daily.leakSite || "").slice(0, 120),
-        site: String(daily.leakSite || "").slice(0, 120),
+        site: getLeakSites(daily).join(", "),
       });
       (Array.isArray(daily.presentUsersSnapshot)
         ? daily.presentUsersSnapshot
@@ -1947,8 +2091,14 @@ export function buildPeriodReportSummary({
             name,
             markedDays: [dateKey],
             tokens: Math.max(0, Number(user.tokens) || 0),
+            tokensDaysRecorded: user.tokens !== undefined &&
+              user.tokens !== null &&
+              Number.isFinite(Number(user.tokens)) ? 1 : 0,
             tips: Math.max(0, Number(user.tips) || 0),
             messages: Math.max(0, Number(user.messages) || 0),
+            messagesDaysRecorded: user.messages !== undefined &&
+              user.messages !== null &&
+              Number.isFinite(Number(user.messages)) ? 1 : 0,
             totalTimeSpent: Math.max(0, Number(user.totalTimeSpent) || 0),
             visitCount: Math.max(1, Number(user.visitCount) || 1),
             league: String(user.league || ""),
@@ -1962,11 +2112,20 @@ export function buildPeriodReportSummary({
             timeDaysRecorded: dailyTimeSpent === null ? 0 : 1,
             behavioralAlertDays: dailyBehavioralNames.has(key) ? [dateKey] : [],
             graySuspectDays: dailyGraySuspectNames.has(key) ? [dateKey] : [],
+            behavioralEvidenceDays: dailyBehavioralDetailsByUser.get(key) || [],
+            graySuspectEvidenceDays: dailyGrayDetailsByUser.get(key) || [],
             visitEvents: dailyVisitEventsByUser.get(key) || [],
             unmarkedDays: leakUnmarkedPresenceMap.get(key) || [],
             hasUnmarkedDays: leakUnmarkedDateKeys.length > 0,
             unmarkedDayCount: leakUnmarkedDateKeys.length,
             unmarkedDaysWithCompletePresence: leakUnmarkedCompleteDateCount,
+            unmarkedDaysWithPartialPresence: leakUnmarkedPartialDateCount,
+            unmarkedDaysWithUnknownPresence: leakUnmarkedUnknownDateCount,
+            unmarkedDaysWithoutSnapshot: leakUnmarkedMissingDateCount,
+            otherSiteIncidentDays: otherSiteIncidentPresenceMap.get(key) || [],
+            otherSiteIncidentSitesByDate,
+            outsideSelectedLeakDayCount: outsideSelectedLeakDateKeys.length,
+            outsideSelectedLeakDaysWithCompletePresence: outsideSelectedLeakCompleteDateCount,
           });
           return;
         }
@@ -1986,6 +2145,20 @@ export function buildPeriodReportSummary({
           previous.timeDaysRecorded += 1;
         }
         if (
+          user.tokens !== undefined &&
+          user.tokens !== null &&
+          Number.isFinite(Number(user.tokens))
+        ) {
+          previous.tokensDaysRecorded += 1;
+        }
+        if (
+          user.messages !== undefined &&
+          user.messages !== null &&
+          Number.isFinite(Number(user.messages))
+        ) {
+          previous.messagesDaysRecorded += 1;
+        }
+        if (
           dailyBehavioralNames.has(key) &&
           !previous.behavioralAlertDays.includes(dateKey)
         ) {
@@ -1997,6 +2170,15 @@ export function buildPeriodReportSummary({
         ) {
           previous.graySuspectDays.push(dateKey);
         }
+        [
+          [previous.behavioralEvidenceDays, dailyBehavioralDetailsByUser.get(key) || []],
+          [previous.graySuspectEvidenceDays, dailyGrayDetailsByUser.get(key) || []],
+        ].forEach(([existingDetails, dailyDetails]) => {
+          const knownDateKeys = new Set(existingDetails.map((detail) => detail.dateKey));
+          dailyDetails.forEach((detail) => {
+            if (!knownDateKeys.has(detail.dateKey)) existingDetails.push(detail);
+          });
+        });
         const previousVisitEvents = Array.isArray(previous.visitEvents)
           ? previous.visitEvents
           : [];
@@ -2013,6 +2195,14 @@ export function buildPeriodReportSummary({
         previous.hasUnmarkedDays = leakUnmarkedDateKeys.length > 0;
         previous.unmarkedDayCount = leakUnmarkedDateKeys.length;
         previous.unmarkedDaysWithCompletePresence = leakUnmarkedCompleteDateCount;
+        previous.unmarkedDaysWithPartialPresence = leakUnmarkedPartialDateCount;
+        previous.unmarkedDaysWithUnknownPresence = leakUnmarkedUnknownDateCount;
+        previous.unmarkedDaysWithoutSnapshot = leakUnmarkedMissingDateCount;
+        previous.otherSiteIncidentDays = otherSiteIncidentPresenceMap.get(key) || [];
+        previous.otherSiteIncidentSitesByDate = otherSiteIncidentSitesByDate;
+        previous.outsideSelectedLeakDayCount = outsideSelectedLeakDateKeys.length;
+        previous.outsideSelectedLeakDaysWithCompletePresence =
+          outsideSelectedLeakCompleteDateCount;
         previous.tokens = Math.max(previous.tokens, Math.max(0, Number(user.tokens) || 0));
         previous.tips = Math.max(previous.tips, Math.max(0, Number(user.tips) || 0));
         previous.messages = Math.max(previous.messages, Math.max(0, Number(user.messages) || 0));
@@ -2210,15 +2400,44 @@ export function buildPeriodReportSummary({
       const total = suspectTotals.get(normalized) || {
         username,
         days: 0,
+        periodDates: new Set(),
         suspicionScore: 0,
+        scoreVersion: 0,
+        legacySuspicionScore: 0,
+        dateDetails: [],
         suspicionLevel: "",
         league: "",
         messages: 0,
         tokens: 0,
       };
-      total.days += 1;
-      if ((Number(suspect.suspicionScore) || 0) >= total.suspicionScore) {
+      if (!total.periodDates.has(dateKey)) {
+        total.periodDates.add(dateKey);
+        total.days += 1;
+        total.dateDetails.push({
+          dateKey,
+          suspicionLevel: String(suspect.suspicionLevel || ""),
+          suspicionScore: Number(suspect.suspicionScore) || 0,
+          scoreVersion: Number(suspect.scoreVersion) || 0,
+          timeInRoomMinutes: Number(suspect.timeInRoomMinutes) || 0,
+          messages: Number(suspect.messages) || 0,
+          tokens: Number(suspect.tokens) || 0,
+          syncExits: Number(suspect.syncExits) || 0,
+          syncReturns: Number(suspect.syncReturns) || 0,
+          signals: Array.isArray(suspect.signals) ? suspect.signals.slice() : [],
+          observedAt: Number(suspect.observedAt) || 0,
+          publishedAt: daily.leakFlagged === true
+            ? Number(daily.leakPublishedAt) || 0
+            : 0,
+        });
+      }
+      const currentScore = Number(suspect.scoreVersion) === 2;
+      const scoreField = currentScore ? "suspicionScore" : "legacySuspicionScore";
+      if ((Number(suspect.suspicionScore) || 0) >= total[scoreField]) {
+        total[scoreField] = Number(suspect.suspicionScore) || 0;
+      }
+      if (currentScore && (Number(suspect.suspicionScore) || 0) >= total.suspicionScore) {
         total.suspicionScore = Number(suspect.suspicionScore) || 0;
+        total.scoreVersion = 2;
         total.suspicionLevel = String(suspect.suspicionLevel || total.suspicionLevel);
         total.league = String(suspect.league || total.league);
         total.messages = Math.max(total.messages, Number(suspect.messages) || 0);
@@ -2239,16 +2458,45 @@ export function buildPeriodReportSummary({
       const total = behavioralTotals.get(normalized) || {
         username,
         days: 0,
+        periodDates: new Set(),
         suspicionScore: 0,
+        scoreVersion: 0,
+        legacySuspicionScore: 0,
+        dateDetails: [],
         suspicionLevel: "",
         league: "",
         timeInRoomMinutes: 0,
         consecutiveDays: 0,
       };
-      total.days += 1;
-      if ((Number(alert.suspicionScore) || 0) >= total.suspicionScore) {
+      if (!total.periodDates.has(dateKey)) {
+        total.periodDates.add(dateKey);
+        total.days += 1;
+        total.dateDetails.push({
+          dateKey,
+          suspicionLevel: String(alert.suspicionLevel || ""),
+          suspicionScore: Number(alert.suspicionScore) || 0,
+          scoreVersion: Number(alert.scoreVersion) || 0,
+          timeInRoomMinutes: Number(alert.timeInRoomMinutes) || 0,
+          messages: Number(alert.messages) || 0,
+          tokens: Number(alert.tokens) || 0,
+          syncExits: Number(alert.syncExits) || 0,
+          syncReturns: Number(alert.syncReturns) || 0,
+          signals: Array.isArray(alert.signals) ? alert.signals.slice() : [],
+          observedAt: Number(alert.observedAt) || 0,
+          publishedAt: daily.leakFlagged === true
+            ? Number(daily.leakPublishedAt) || 0
+            : 0,
+        });
+      }
+      const currentScore = Number(alert.scoreVersion) === 2;
+      const scoreField = currentScore ? "suspicionScore" : "legacySuspicionScore";
+      if ((Number(alert.suspicionScore) || 0) >= total[scoreField]) {
+        total[scoreField] = Number(alert.suspicionScore) || 0;
+      }
+      if (currentScore && (Number(alert.suspicionScore) || 0) >= total.suspicionScore) {
         total.username = username;
         total.suspicionScore = Number(alert.suspicionScore) || 0;
+        total.scoreVersion = 2;
         total.suspicionLevel = String(alert.suspicionLevel || total.suspicionLevel);
         total.league = String(alert.league || total.league);
         total.timeInRoomMinutes = Math.max(
@@ -2818,6 +3066,11 @@ export function buildPeriodReportSummary({
     .reduce((best, session) =>
       !best || session.tokensPerHour > best.tokensPerHour ? session : best,
     null);
+  const manualClassificationPriority = (classification) => {
+    if (classification === "blacklist") return 2;
+    if (classification === "whitelist") return 0;
+    return 1;
+  };
 
   return {
     modelId,
@@ -2838,6 +3091,13 @@ export function buildPeriodReportSummary({
     maxPeak,
     dayBars,
     leakFlaggedDays,
+    unmarkedDayCoverage: {
+      total: leakUnmarkedDateKeys.length,
+      complete: leakUnmarkedCompleteDateCount,
+      partial: leakUnmarkedPartialDateCount,
+      unknown: leakUnmarkedUnknownDateCount,
+      missing: leakUnmarkedMissingDateCount,
+    },
     leakPresenceUsers: Array.from(leakPresenceMap.values())
       .sort((a, b) => b.markedDays.length - a.markedDays.length ||
         b.messages - a.messages ||
@@ -2866,12 +3126,30 @@ export function buildPeriodReportSummary({
     ),
     totalTips: periodTotalTips,
     totalMessages: periodTotalMessages,
-    suspectRows: Array.from(suspectTotals.values()).sort(
-      (a, b) => b.days - a.days || b.suspicionScore - a.suspicionScore,
-    ),
-    behavioralRows: Array.from(behavioralTotals.values()).sort(
-      (a, b) => b.days - a.days || b.suspicionScore - a.suspicionScore,
-    ),
+    suspectRows: Array.from(suspectTotals.values())
+      .map(({ periodDates, ...row }) => ({
+        ...row,
+        manualClassification: getUserClassification(userClassifications, row.username),
+        periodClassification: getPeriodBehaviorClassification(row.days, row.suspicionScore),
+      }))
+      .sort((a, b) =>
+        manualClassificationPriority(b.manualClassification) -
+          manualClassificationPriority(a.manualClassification) ||
+        b.days - a.days ||
+        b.suspicionScore - a.suspicionScore,
+      ),
+    behavioralRows: Array.from(behavioralTotals.values())
+      .map(({ periodDates, ...row }) => ({
+        ...row,
+        manualClassification: getUserClassification(userClassifications, row.username),
+        periodClassification: getPeriodBehaviorClassification(row.days, row.suspicionScore),
+      }))
+      .sort((a, b) =>
+        manualClassificationPriority(b.manualClassification) -
+          manualClassificationPriority(a.manualClassification) ||
+        b.days - a.days ||
+        b.suspicionScore - a.suspicionScore,
+      ),
     mutedRows: Array.from(mutedTotals.values()).sort(
       (a, b) => b.days - a.days || b.timestamp - a.timestamp,
     ),

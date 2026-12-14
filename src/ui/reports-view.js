@@ -20,6 +20,8 @@ import {
   buildDailyShowCounts,
   buildDailyShowStats,
   buildGainTypeRows,
+  getPeriodBehaviorClassification,
+  getLeakSites,
   getRoomKingSourceLabel,
   hasAudienceConversionStats,
   hasAudienceStats,
@@ -253,6 +255,53 @@ function formatShowTime(timestamp) {
     : "Não registrado";
 }
 
+function formatReportDateTime(timestamp) {
+  const value = Number(timestamp);
+  return Number.isFinite(value) && value > 0
+    ? new Date(value).toLocaleString("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      dateStyle: "short",
+      timeStyle: "short",
+    })
+    : "";
+}
+
+function formatBehaviorEvidence(details = []) {
+  const signalLabels = {
+    "generic-name-pattern": "padrão genérico no nome",
+    "prolonged-inactivity": "permanência prolongada sem mensagens/tokens",
+    "repeated-sync-transitions": "entradas/saídas sincronizadas repetidas",
+  };
+  return details.map((detail) => {
+    const date = formatShowDate(detail.dateKey) || "Data não registrada";
+    const currentScore = Number(detail.scoreVersion) === 2;
+    const signals = (Array.isArray(detail.signals) ? detail.signals : [])
+      .map((signal) =>
+        `<span data-scm-i18n>${clean(signalLabels[signal] || String(signal))}</span>`,
+      )
+      .join(", ") || `<span data-scm-i18n>${clean(
+        currentScore
+          ? detail.suspicionLevel || "Sinal sem detalhes"
+          : "Dados antigos sem evidência detalhada",
+      )}</span>`;
+    const observed = Number(detail.observedAt) > 0
+      ? ` · observado ${formatShowTime(detail.observedAt)}`
+      : "";
+    let proximity = "";
+    if (Number(detail.publishedAt) > 0 && Number(detail.observedAt) > 0) {
+      const differenceMinutes = Math.round(
+        (Number(detail.observedAt) - Number(detail.publishedAt)) / 60_000,
+      );
+      const direction = differenceMinutes < 0 ? "antes" : "depois";
+      proximity = ` · alerta ${Math.abs(differenceMinutes)} min ${direction} do horário de publicação informado`;
+    }
+    const score = currentScore
+      ? ` · <span data-scm-i18n>escala atual</span> ${Math.round(Number(detail.suspicionScore) || 0)}/45`
+      : ` · <span data-scm-i18n>pontuação antiga não comparável</span>`;
+    return `<div>${clean(date)}: ${signals}${clean(observed)}${clean(proximity)}${score}</div>`;
+  }).join("");
+}
+
 function formatShowTimeInput(timestamp) {
   const value = Number(timestamp);
   if (!Number.isFinite(value) || value <= 0) return "";
@@ -265,6 +314,13 @@ function formatShowTimeInput(timestamp) {
   const hour = parts.find((part) => part.type === "hour")?.value || "00";
   const minute = parts.find((part) => part.type === "minute")?.value || "00";
   return `${hour}:${minute}`;
+}
+
+function formatDateTimeLocalInput(timestamp) {
+  const value = Number(timestamp);
+  if (!Number.isFinite(value) || value <= 0) return "";
+  const localDate = new Date(value - new Date(value).getTimezoneOffset() * 60_000);
+  return localDate.toISOString().slice(0, 16);
 }
 
 function buildShowEventMarkers(capturedEvents = [], liveSessions = []) {
@@ -866,7 +922,7 @@ function formatVisitEventList(events, type, includeDate = false) {
     )
     .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
   if (!matchingEvents.length) return "";
-  return matchingEvents.map((event, index) => {
+  const formattedEvents = matchingEvents.map((event, index) => {
     const timestamp = Number(event.timestamp);
     const timeLabel = new Date(timestamp).toLocaleTimeString("pt-BR", {
       timeZone: "America/Sao_Paulo",
@@ -878,7 +934,18 @@ function formatVisitEventList(events, type, includeDate = false) {
       ? `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)} `
       : "";
     return `<div>${index + 1}. ${dateLabel}${timeLabel}</div>`;
-  }).join("");
+  });
+  if (!includeDate) return formattedEvents.join("");
+
+  const dates = Array.from(new Set(matchingEvents
+    .map((event) => String(event.dateKey || ""))
+    .filter((dateKey) => /^\d{4}-\d{2}-\d{2}$/.test(dateKey))
+    .map((dateKey) => `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}/${dateKey.slice(0, 4)}`)))
+    .reverse();
+  const summary = dates.length
+    ? `${dates[0]}${dates.length > 1 ? ` (+${dates.length - 1} dia(s))` : ""}`
+    : `${matchingEvents.length} registro(s)`;
+  return `<details class="report-visit-event-details"><summary>${clean(summary)}</summary>${formattedEvents.join("")}</details>`;
 }
 
 function formatTimeBucketRange(label, stepMinutes) {
@@ -1015,13 +1082,25 @@ function buildSafetyTables({
         <h2>Suspeitas de bots ${scope}</h2>
         <div class="report-table-wrap">
           <table>
-            <thead><tr><th>Usu\u00e1rio</th><th>N\u00edvel m\u00e1ximo</th><th style="text-align:right;">Dias</th><th style="text-align:right;">Pontua\u00e7\u00e3o</th>${enableSuspectRemoval ? "<th>Ação</th>" : ""}</tr></thead>
+            <thead><tr><th>Usu\u00e1rio</th><th>Classifica\u00e7\u00e3o no per\u00edodo</th><th>Sinal mais forte</th><th>Lista manual</th><th style="text-align:right;">Dias</th><th style="text-align:right;">Maior pontua\u00e7\u00e3o di\u00e1ria</th>${enableSuspectRemoval ? "<th>Ação</th>" : ""}</tr></thead>
             <tbody>${suspectRows.slice(0, 20).map((suspect) => `
               <tr>
                 <td>${clean(suspect.username)}</td>
-                <td>${clean(suspect.suspicionLevel || "—")}</td>
+                <td>${clean(suspect.periodClassification ||
+                  getPeriodBehaviorClassification(suspect.days, suspect.suspicionScore))}</td>
+                <td>${clean(suspect.suspicionLevel || "Sinal legado sem detalhes")}
+                  ${suspect.dateDetails?.length
+                    ? `<details class="report-visit-event-details"><summary>Datas e evidências</summary>${formatBehaviorEvidence(suspect.dateDetails)}</details>`
+                    : ""}</td>
+                <td>${suspect.manualClassification === "blacklist"
+                  ? '<span data-scm-i18n>Blacklist · revisar</span>'
+                  : suspect.manualClassification === "whitelist"
+                    ? '<span data-scm-i18n>Whitelist · no final</span>'
+                    : "—"}</td>
                 <td style="text-align:right;">${suspect.days}</td>
-                <td style="text-align:right;">${Math.round(Number(suspect.suspicionScore) || 0)}</td>
+                <td style="text-align:right;">${suspect.scoreVersion === 2
+                  ? Math.round(Number(suspect.suspicionScore) || 0)
+                  : suspect.legacySuspicionScore > 0 ? "Antiga" : "—"}</td>
                 ${enableSuspectRemoval ? `<td><button type="button" class="report-dismiss-suspect" data-username="${escapeAttribute(suspect.username)}" title="Dispensar usuário das suspeitas" aria-label="Dispensar ${clean(suspect.username)}">×</button></td>` : ""}
               </tr>
             `).join("")}</tbody>
@@ -1044,10 +1123,10 @@ function buildSafetyTables({
     ? `
       <section class="report-card report-card--behavior">
         <h2>Comportamento atípico — usuários fora das contas cinzas</h2>
-        <p>Heurística de presença prolongada sem mensagens ou tokens, nome genérico/numérico e entradas ou saídas sincronizadas. É um sinal para revisão; não comprova gravação de tela.</p>
+        <p><span data-scm-i18n>Este painel mostra sinais comportamentais, separado da presença em dias marcados com vazamento. São indícios para revisão, não prova de gravação ou publicação. A escala atual vai de 0 a 45 e exige combinação de sinais; pontuações antigas não são comparáveis. A recorrência usa dias distintos: 2 = repetido, 3–4 = recorrente, 5 ou mais = recorrência alta.</span> <span data-scm-i18n>Usuários na whitelist permanecem na lista, mas aparecem no final; a blacklist é priorizada para revisão, sem aumentar a pontuação.</span></p>
         <div class="report-table-wrap">
           <table>
-            <thead><tr><th>Usuário</th><th>Liga</th><th style="text-align:right;">Tempo</th><th>Sinais</th><th style="text-align:right;">Dias</th><th style="text-align:right;">Pontuação</th>${enableUserClassificationEdit ? "<th>Classificação</th>" : ""}</tr></thead>
+            <thead><tr><th>Usuário</th><th>Liga</th><th style="text-align:right;">Tempo</th><th>Sinais</th><th style="text-align:right;">Dias</th><th>Classificação no período</th><th style="text-align:right;">Maior pontuação diária</th>${enableUserClassificationEdit ? "<th>Classificação manual</th>" : ""}</tr></thead>
             <tbody>${behavioralRows.slice(0, 50).map((user) => {
               const classification = getUserClassification(userClassifications, user.username);
               return `
@@ -1055,11 +1134,20 @@ function buildSafetyTables({
                   <td>${clean(user.username)}</td>
                   <td>${clean(user.league || "—")}</td>
                   <td style="text-align:right;">${Number(user.timeInRoomMinutes) || 0} min</td>
-                  <td>${clean(user.suspicionLevel || "—")} · ${Number(user.messages) || 0} msgs / ${Number(user.tokens) || 0} tk</td>
+                  <td>${clean(user.suspicionLevel || "Sinal legado sem detalhes")} · ${Number(user.messages) || 0} msgs / ${Number(user.tokens) || 0} tk
+                    ${user.dateDetails?.length
+                      ? `<details class="report-visit-event-details"><summary>Datas e evidências (${user.dateDetails.length})</summary>${formatBehaviorEvidence(user.dateDetails)}</details>`
+                      : ""}</td>
                   <td style="text-align:right;">${Number(user.days) || 1}</td>
-                  <td style="text-align:right;">${Math.round(Number(user.suspicionScore) || 0)}</td>
+                  <td>${clean(user.periodClassification ||
+                    getPeriodBehaviorClassification(user.days, user.suspicionScore))}</td>
+                  <td style="text-align:right;">${user.scoreVersion === 2
+                    ? Math.round(Number(user.suspicionScore) || 0)
+                    : user.legacySuspicionScore > 0 ? "Antiga" : "—"}</td>
                   ${enableUserClassificationEdit
-                    ? `<td>${classificationSelect(user.username, classification)}</td>`
+                    ? `<td>${classificationSelect(user.username, classification)}${classification === "blacklist"
+                    ? "<small data-scm-i18n>Revisão manual; pontuação automática inalterada.</small>"
+                    : ""}</td>`
                     : ""}
                 </tr>
               `;
@@ -1819,7 +1907,19 @@ function buildLeakDayCard(report, daily) {
   const dateKey = escapeAttribute(report?.dateKey || "");
   const flagged = daily?.leakFlagged === true;
   const leakNote = String(daily?.leakNote || "").slice(0, 2000);
-  const leakSite = String(daily?.leakSite || "").slice(0, 120);
+  const leakPublishedAt = Number(daily?.leakPublishedAt) || 0;
+  const snapshotStatus = ["complete", "partial"].includes(daily?.presenceSnapshotStatus)
+    ? daily.presenceSnapshotStatus
+    : Array.isArray(daily?.presentUsersSnapshot) || Array.isArray(daily?.topUsersSnapshot)
+      ? "unknown"
+      : "missing";
+  const snapshotStatusLabel = {
+    complete: "sem limite/ocultos registrados no momento da coleta",
+    partial: "coleta parcial (há usuários ocultos ou não capturados)",
+    unknown: "cobertura não verificada",
+    missing: "sem snapshot",
+  }[snapshotStatus];
+  const leakSites = getLeakSites(daily);
   const classifications = report?.userClassifications || {};
   const presentUsers = Array.isArray(daily?.presentUsersSnapshot)
     ? daily.presentUsersSnapshot
@@ -1914,6 +2014,7 @@ function buildLeakDayCard(report, daily) {
       <p><strong>${flagged ? "Dia marcado" : "Dia não marcado"}</strong></p>
       <small>Esta marcação identifica usuários presentes no dia; não indica autores do vazamento.</small>
       <small>Visitas são do dia; históricos sem esses dados registrados aparecem como —.</small>
+      <small><span data-scm-i18n>Snapshot de presença:</span> <span data-scm-i18n>${clean(snapshotStatusLabel)}</span>.</small>
       ${modelId && dateKey
         ? `<div style="margin-top:10px;">
             <button type="button" class="report-toggle-leak-day ${flagged ? "secondary" : "primary"}"
@@ -1924,11 +2025,28 @@ function buildLeakDayCard(report, daily) {
         : ""}
       ${flagged && modelId && dateKey
         ? `<div class="report-leak-note">
-            <label for="report-leak-site">Site</label>
-            <input id="report-leak-site" class="report-leak-note__input report-leak-note__site"
-              data-leak-site maxlength="120" value="${clean(leakSite)}"
-              placeholder="Ex.: Onscreens" aria-describedby="report-leak-site-help">
-            <small id="report-leak-site-help">Informe o site associado a este dia (opcional).</small>
+            <label id="report-leak-sites-label">Sites</label>
+            <div class="report-leak-sites" data-leak-sites role="group"
+              aria-labelledby="report-leak-sites-label">
+              ${(leakSites.length ? leakSites : [""]).map((site, index) => `
+                <div class="report-leak-site-entry">
+                  <input id="report-leak-site-${index + 1}" class="report-leak-note__input report-leak-note__site"
+                    data-leak-site maxlength="120" value="${clean(site)}"
+                    placeholder="Ex.: Onscreens" aria-label="Site ${index + 1}">
+                  ${index > 0
+                    ? `<button type="button" class="secondary report-remove-leak-site"
+                        aria-label="Remover site ${index + 1}">Remover</button>`
+                    : ""}
+                </div>
+              `).join("")}
+            </div>
+            <button type="button" class="secondary report-add-leak-site"
+              ${leakSites.length >= 10 ? "disabled" : ""}>Adicionar site</button>
+            <small>Adicione cada site em um campo separado (até 10 sites).</small>
+            <label for="report-leak-published-at" data-scm-i18n>Horário original da publicação (se conhecido)</label>
+            <input id="report-leak-published-at" type="datetime-local" class="report-leak-note__input"
+              data-leak-published-at value="${escapeAttribute(formatDateTimeLocalInput(leakPublishedAt))}">
+            <small data-scm-i18n>É diferente do horário em que você marcou o dia. Será usado apenas para contextualizar os registros, não para acusar usuários.</small>
             <label for="report-leak-note">Observações</label>
             <textarea id="report-leak-note" class="report-leak-note__input"
               data-leak-note maxlength="2000"
@@ -1936,7 +2054,7 @@ function buildLeakDayCard(report, daily) {
               aria-describedby="report-leak-note-help">${clean(leakNote)}</textarea>
             <small id="report-leak-note-help">Até 2.000 caracteres. A observação é salva neste dia marcado.</small>
             <button type="button" class="secondary report-save-leak-note"
-              data-model-id="${modelId}" data-date-key="${dateKey}">Salvar site e observação</button>
+              data-model-id="${modelId}" data-date-key="${dateKey}">Salvar sites e observação</button>
           </div>`
         : ""}
       ${rows
@@ -2607,6 +2725,19 @@ function buildLeakPresencePeriodHtml(summary) {
     ? summary.leakSiteOptions
     : [];
   const selectedSite = String(summary?.selectedLeakSite || "");
+  const presenceFilterOptions = [
+    ["all", "Todos os usuários"],
+    ["zero-tokens", "Sem tokens registrados"],
+    ["zero-messages", "Sem mensagens registradas"],
+    ["zero-interactions", "Sem tokens nem mensagens"],
+    ["only-leak-days", "Só aparece nos registros dos dias com vazamento"],
+    ["zero-interactions-only-leak-days", "Sem tokens/mensagens e só nos dias com vazamento"],
+  ];
+  const selectedPresenceFilter = presenceFilterOptions.some(
+    ([value]) => value === summary?.leakPresenceFilter,
+  )
+    ? summary.leakPresenceFilter
+    : "all";
   const siteFilter = siteOptions.length
     ? `<label class="report-leak-site-filter">
         <span>Filtrar por site</span>
@@ -2616,6 +2747,15 @@ function buildLeakPresencePeriodHtml(summary) {
         </select>
       </label>`
     : "";
+  const presenceFilter = `
+    <label class="report-leak-site-filter">
+      <span>Filtrar usuários</span>
+      <select data-leak-presence-filter aria-label="Filtrar usuários">
+        ${presenceFilterOptions.map(([value, label]) =>
+          `<option value="${value}"${value === selectedPresenceFilter ? " selected" : ""}>${label}</option>`
+        ).join("")}
+      </select>
+    </label>`;
   if (days.length === 0) {
     const emptyMessage = selectedSite
       ? "Nenhum dia marcado para este site neste período."
@@ -2624,11 +2764,15 @@ function buildLeakPresencePeriodHtml(summary) {
       <section class="report-card report-card--incident-presence">
         <h2>Usuários presentes em dias com incidente</h2>
         ${siteFilter}
+        ${presenceFilter}
         <p>${emptyMessage}</p>
       </section>
     `;
   }
-  const siteByDate = new Map(days.map((day) => [day.dateKey, String(day.site || "").trim()]));
+  const siteByDate = new Map(days.map((day) => [
+    day.dateKey,
+    getLeakSites({ leakSite: day.site }),
+  ]));
   const dayLabels = days
     .sort((a, b) => b.dateKey.localeCompare(a.dateKey))
     .map((day) => {
@@ -2639,36 +2783,155 @@ function buildLeakPresencePeriodHtml(summary) {
     })
     .join(", ");
   const dayNotes = days
-    .filter((day) => String(day.note || "").trim())
+    .filter((day) =>
+      String(day.note || "").trim() || Number(day.publishedAt) > 0)
     .map((day) => {
       const dateLabel = day.dateKey
         ? `${day.dateKey.slice(8, 10)}/${day.dateKey.slice(5, 7)}/${day.dateKey.slice(0, 4)}`
         : day.label;
       const siteLabel = day.site ? ` · ${clean(day.site)}` : "";
-      return `<li><strong>${clean(dateLabel)}${siteLabel}:</strong> ${clean(day.note)}</li>`;
+      const noteLabel = String(day.note || "").trim();
+      const publishedLabel = Number(day.publishedAt) > 0
+        ? ` · publicação informada: ${clean(formatReportDateTime(day.publishedAt))}`
+        : "";
+      return `<li><strong>${clean(dateLabel)}${siteLabel}:</strong> ${noteLabel ? clean(noteLabel) : ""}${publishedLabel}</li>`;
     })
     .join("");
-  const rows = users.map((user) => {
-    const markedDays = user.markedDays
+  const hasNoRecordedTokens = (user) =>
+    user.markedDays.length > 0 &&
+    user.tokensDaysRecorded === user.markedDays.length &&
+    Number(user.tokens) <= 0;
+  const hasNoRecordedMessages = (user) =>
+    user.markedDays.length > 0 &&
+    user.messagesDaysRecorded === user.markedDays.length &&
+    Number(user.messages) <= 0;
+  const hasNoPresenceOutsideLeakDays = (user) =>
+    (user.unmarkedDays?.length || 0) === 0 &&
+    Number.isFinite(Number(user.unmarkedDayCount)) &&
+    Number(user.unmarkedDayCount) ===
+      Number(user.unmarkedDaysWithCompletePresence);
+  const visibleUsers = users.filter((user) => {
+    if (selectedPresenceFilter === "zero-tokens") return hasNoRecordedTokens(user);
+    if (selectedPresenceFilter === "zero-messages") return hasNoRecordedMessages(user);
+    if (selectedPresenceFilter === "zero-interactions") {
+      return hasNoRecordedTokens(user) && hasNoRecordedMessages(user);
+    }
+    if (selectedPresenceFilter === "only-leak-days") {
+      return hasNoPresenceOutsideLeakDays(user);
+    }
+    if (selectedPresenceFilter === "zero-interactions-only-leak-days") {
+      return hasNoRecordedTokens(user) &&
+        hasNoRecordedMessages(user) &&
+        hasNoPresenceOutsideLeakDays(user);
+    }
+    return true;
+  });
+  const usersPresentEveryIncidentDay = users.filter(
+    (user) => user.markedDays.length === days.length,
+  ).length;
+  const usersWithLeakOnlyPresence = users.filter(
+    hasNoPresenceOutsideLeakDays,
+  ).length;
+  const usersPresentOnNonLeakDays = users.filter((user) =>
+    (user.unmarkedDays?.length || 0) > 0,
+  ).length;
+  const usersWithIncompleteNonLeakData = users.filter((user) =>
+    (user.unmarkedDays?.length || 0) === 0 &&
+    Number.isFinite(Number(user.unmarkedDayCount)) &&
+    Number.isFinite(Number(user.unmarkedDaysWithCompletePresence)) &&
+    Number(user.unmarkedDayCount) > Number(user.unmarkedDaysWithCompletePresence),
+  ).length;
+  const unmarkedCoverage = summary?.unmarkedDayCoverage || {};
+  const coverageHtml = Number(unmarkedCoverage.total) > 0
+    ? `<small><span data-scm-i18n>Cobertura dos dias sem vazamento:</span>
+        ${Number(unmarkedCoverage.complete) || 0}/${Number(unmarkedCoverage.total) || 0}
+        <span data-scm-i18n>completos</span>,
+        ${Number(unmarkedCoverage.partial) || 0} <span data-scm-i18n>parciais</span>,
+        ${Number(unmarkedCoverage.unknown) || 0} <span data-scm-i18n>não verificados</span>,
+        ${Number(unmarkedCoverage.missing) || 0} <span data-scm-i18n>sem snapshot</span>.</small>`
+    : `<small data-scm-i18n>Não há dias sem vazamento no período para comparar.</small>`;
+  const manualClassificationPriority = (user) => {
+    const classification = getUserClassification(classifications, user.name);
+    if (classification === "blacklist") return 2;
+    if (classification === "whitelist") return 0;
+    return 1;
+  };
+  const rows = [...visibleUsers]
+    .sort((a, b) =>
+      manualClassificationPriority(b) - manualClassificationPriority(a) ||
+      b.markedDays.length - a.markedDays.length ||
+      b.messages - a.messages ||
+      a.name.localeCompare(b.name, "pt-BR"),
+    )
+    .map((user) => {
+    const formattedMarkedDays = user.markedDays
       .sort((a, b) => b.localeCompare(a))
-      .map((dateKey) => `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}/${dateKey.slice(0, 4)}`)
-      .join(", ");
-    const userSites = Array.from(new Set(
-      user.markedDays.map((dateKey) => siteByDate.get(dateKey) || "").filter(Boolean),
-    )).join(", ");
+      .map((dateKey) =>
+        `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}/${dateKey.slice(0, 4)}`,
+      );
+    const markedDaysLabel = formattedMarkedDays.length > 1
+      ? `<details class="report-visit-event-details"><summary>${formattedMarkedDays.length} <span data-scm-i18n>dias</span></summary>${formattedMarkedDays
+        .map((date) => `<div>${clean(date)}</div>`)
+        .join("")}</details>`
+      : clean(formattedMarkedDays[0] || "—");
+    const userSiteDates = user.markedDays.map((dateKey) => ({
+      dateKey,
+      sites: siteByDate.get(dateKey) || [],
+    }));
+    const userSites = Array.from(new Set(userSiteDates.flatMap(({ sites }) => sites)));
+    const otherSitesByDate = selectedSite
+      ? userSiteDates.map(({ dateKey, sites }) => ({
+        dateKey,
+        sites: sites.filter(
+          (site) => site.toLocaleLowerCase() !== selectedSite.toLocaleLowerCase(),
+        ),
+      })).filter(({ sites }) => sites.length > 0)
+      : [];
+    const sitesLabel = selectedSite
+      ? `${clean(selectedSite)}${otherSitesByDate.length > 0
+        ? `<details class="report-visit-event-details"><summary>+${new Set(
+          otherSitesByDate.flatMap(({ sites }) => sites),
+        ).size} outro(s) site(s)</summary>${otherSitesByDate.map(({ dateKey, sites }) => `
+          <div>${clean(`${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}/${dateKey.slice(0, 4)} · ${sites.join(", ")}`)}</div>
+        `).join("")}</details>`
+        : ""}`
+      : clean(userSites.join(", ") || "—");
     const unmarkedDays = Array.isArray(user.unmarkedDays) ? user.unmarkedDays : [];
-    const unmarkedDayLabels = unmarkedDays
-      .sort((a, b) => b.localeCompare(a))
-      .map((dateKey) => `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}/${dateKey.slice(0, 4)}`);
-    const unmarkedPresenceLabel = unmarkedDays.length > 0
-      ? `Sim — ${unmarkedDayLabels.slice(0, 2).join(", ")}${unmarkedDayLabels.length > 2 ? ` +${unmarkedDayLabels.length - 2}` : ""}`
-      : !user.hasUnmarkedDays
+    const otherSiteIncidentDays = Array.isArray(user.otherSiteIncidentDays)
+      ? user.otherSiteIncidentDays
+      : [];
+    const otherSiteIncidentSitesByDate = user.otherSiteIncidentSitesByDate || {};
+    const outsidePresenceDates = [
+      ...otherSiteIncidentDays.map((dateKey) => {
+        const otherSites = Array.isArray(otherSiteIncidentSitesByDate[dateKey])
+          ? otherSiteIncidentSitesByDate[dateKey]
+          : [];
+        return {
+          dateKey,
+          context: otherSites.length
+            ? `outro site: ${otherSites.join(", ")}`
+            : "outro vazamento (site não identificado)",
+        };
+      }),
+      ...unmarkedDays.map((dateKey) => ({ dateKey, context: "sem vazamento marcado" })),
+    ].sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+    const outsidePresenceLabel = outsidePresenceDates.length > 0
+      ? `<details class="report-visit-event-details"><summary>Sim — ${outsidePresenceDates.length} dia(s) fora</summary>${outsidePresenceDates
+        .map(({ dateKey, context }) => `
+          <div>${clean(`${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}/${dateKey.slice(0, 4)} · ${context}`)}</div>
+        `).join("")}</details>`
+      : !user.outsideSelectedLeakDayCount
         ? "—"
-        : user.unmarkedDaysWithCompletePresence === user.unmarkedDayCount
-          ? "Não"
+        : user.outsideSelectedLeakDaysWithCompletePresence === user.outsideSelectedLeakDayCount
+          ? selectedSite
+            ? `Não — só nos dias com vazamento de ${clean(selectedSite)}`
+            : "Não — só nos dias com vazamento marcado"
           : "Sem dados";
-    const unmarkedPresenceTitle = unmarkedDays.length > 0
-      ? escapeAttribute(`Presente em dias sem incidente: ${unmarkedDayLabels.join(", ")}`)
+    const outsidePresenceTitle = outsidePresenceDates.length > 0
+      ? escapeAttribute(`Presença registrada fora dos dias exibidos: ${outsidePresenceDates
+        .map(({ dateKey, context }) =>
+          `${dateKey.slice(8, 10)}/${dateKey.slice(5, 7)}/${dateKey.slice(0, 4)} (${context})`,
+        ).join(", ")}`)
       : "";
     const classification = getUserClassification(classifications, user.name);
     const classificationLabel = classification === "blacklist"
@@ -2688,11 +2951,17 @@ function buildLeakPresencePeriodHtml(summary) {
     const graySuspectDays = Array.isArray(user.graySuspectDays)
       ? user.graySuspectDays
       : [];
+    const behavioralEvidenceDays = Array.isArray(user.behavioralEvidenceDays)
+      ? user.behavioralEvidenceDays
+      : [];
+    const graySuspectEvidenceDays = Array.isArray(user.graySuspectEvidenceDays)
+      ? user.graySuspectEvidenceDays
+      : [];
     if (behavioralAlertDays.length) {
-      behaviorLabels.push(`Comportamento atípico (${behavioralAlertDays.length} dia(s))`);
+      behaviorLabels.push(`<details class="report-visit-event-details"><summary>Comportamento atípico (${behavioralAlertDays.length} dia(s))</summary>${formatBehaviorEvidence(behavioralEvidenceDays)}</details>`);
     }
     if (graySuspectDays.length) {
-      behaviorLabels.push(`Suspeita cinza (${graySuspectDays.length} dia(s))`);
+      behaviorLabels.push(`<details class="report-visit-event-details"><summary>Sinal automático em conta cinza (${graySuspectDays.length} dia(s))</summary>${formatBehaviorEvidence(graySuspectEvidenceDays)}</details>`);
     }
     if (
       behaviorLabels.length === 0 &&
@@ -2714,13 +2983,18 @@ function buildLeakPresencePeriodHtml(summary) {
       0,
       Number(user.markedDayTimeSpent) || 0,
     );
-    const visits = Math.max(
-      0,
-      Number(user.markedDayVisitCount) || Number(user.visitCount) || 0,
-    );
     const seenLabel = totalSeconds > 0
       ? `<strong>${formatCompactReportDuration(totalSeconds)}</strong>`
       : "—";
+    const tokensLabel = user.tokensDaysRecorded > 0
+      ? `${Math.max(0, Number(user.tokens) || 0)} tk${user.tokensDaysRecorded < user.markedDays.length ? " (parcial)" : ""}`
+      : "—";
+    const messagesLabel = user.messagesDaysRecorded > 0
+      ? `${Math.max(0, Number(user.messages) || 0)}${user.messagesDaysRecorded < user.markedDays.length ? " (parcial)" : ""}`
+      : "—";
+    const incidentDayPercent = days.length > 0
+      ? Math.round((user.markedDays.length / days.length) * 100)
+      : 0;
     return `
       <tr>
         <td>${clean(user.name)}</td>
@@ -2731,27 +3005,33 @@ function buildLeakPresencePeriodHtml(summary) {
         <td>${behaviorLabel}</td>
         <td style="font-size:11px;line-height:1.3;">${seenLabel}</td>
         <td style="text-align:right;">${visitCountLabel}</td>
-        <td>${clean(markedDays)}</td>
-        <td>${clean(userSites || "—")}</td>
-        <td${unmarkedPresenceTitle ? ` title="${unmarkedPresenceTitle}"` : ""}>${clean(unmarkedPresenceLabel)}</td>
-        <td style="text-align:right;">${user.markedDays.length}</td>
-        <td style="text-align:right;">${Math.max(0, Number(user.tokens) || 0)} tk</td>
-        <td style="text-align:right;">${Math.max(0, Number(user.messages) || 0)}</td>
+        <td>${markedDaysLabel}</td>
+        <td>${sitesLabel}</td>
+        <td${outsidePresenceTitle ? ` title="${outsidePresenceTitle}"` : ""}>${outsidePresenceLabel}</td>
+        <td style="text-align:right;">${user.markedDays.length}/${days.length} (${incidentDayPercent}%)</td>
+        <td style="text-align:right;">${tokensLabel}</td>
+        <td style="text-align:right;">${messagesLabel}</td>
       </tr>
     `;
-  }).join("");
+    }).join("");
   return `
     <section class="report-card report-card--incident-presence">
       <h2>Usuários presentes em dias com incidente</h2>
       ${siteFilter}
+      ${presenceFilter}
       <p><strong>${days.length} dia(s) com incidente:</strong> ${dayLabels}</p>
       ${dayNotes ? `<ul class="report-leak-note-list">${dayNotes}</ul>` : ""}
       <small>Lista de presença registrada; não identifica autores do vazamento.</small>
       <small>Visitas somam apenas os dias com esses dados registrados.</small>
+      <p class="report-incident-presence-summary"><strong>Resumo:</strong> exibindo ${visibleUsers.length} de ${users.length}; ${usersPresentEveryIncidentDay} presente(s) em todos os ${days.length} dia(s) com vazamento; ${usersWithLeakOnlyPresence} só nos registros dos dias com vazamento e cobertura completa; ${usersPresentOnNonLeakDays} também em dias sem vazamento; ${usersWithIncompleteNonLeakData} inconclusivas por cobertura insuficiente.</p>
+      ${coverageHtml}
+      <small data-scm-i18n>O site selecionado inclui o dia mesmo quando há vários sites. Para confirmar presença exclusiva em dias com vazamento, todos os outros dias precisam de snapshot marcado como completo. Snapshots parciais, antigos sem metadados ou ausentes deixam o resultado inconclusivo; isso não comprova ausência real.</small>
+      <small data-scm-i18n>“Sim” indica presença fora do recorte selecionado — pode ser em outro dia com vazamento. “Não” indica ausência nos snapshots completos, não ausência real. “Sem dados” significa que há dias sem snapshot ou com cobertura parcial/não verificada. A comparação é por dia; não identifica em qual site a pessoa esteve quando vários foram marcados na mesma data.</small>
+      <small data-scm-i18n>Filtros sem tokens ou mensagens exigem dados completos em todos os dias selecionados; dados ausentes não são tratados como zero.</small>
       <div class="report-table-wrap" style="margin-top:10px;">
         <table>
-          <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Alertas</th><th>Tempo nos dias</th><th style="text-align:right;">Visitas nos dias</th><th>Dias presentes</th><th>Sites</th><th>Esteve em dia sem incidente?</th><th style="text-align:right;">Dias em comum</th><th style="text-align:right;">Tokens máximos</th><th style="text-align:right;">Mensagens máximas</th></tr></thead>
-          <tbody>${rows || `<tr><td colspan="14" class="empty-cell">Nenhum usuário registrado nos dias com incidente.</td></tr>`}</tbody>
+          <thead><tr><th>Usuário</th><th>Classificação</th><th>Liga / nível</th><th>Entrou</th><th>Saiu</th><th>Sinais / evidências</th><th>Tempo nos dias</th><th style="text-align:right;">Visitas nos dias</th><th>Dias presentes</th><th>${selectedSite ? "Site filtrado / outros" : "Sites"}</th><th>Presença fora do recorte?</th><th style="text-align:right;">Dias com vazamento</th><th style="text-align:right;">Tokens máximos</th><th style="text-align:right;">Mensagens máximas</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="14" class="empty-cell">${selectedPresenceFilter === "all" ? "Nenhum usuário registrado nos dias com incidente." : "Nenhum usuário corresponde ao filtro selecionado."}</td></tr>`}</tbody>
         </table>
       </div>
     </section>

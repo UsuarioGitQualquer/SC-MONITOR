@@ -10,9 +10,12 @@ import {
   buildGainTypeRows,
   buildNamedTotalRows,
   buildPeriodReportSummary,
+  getLeakSites,
+  getPeriodBehaviorClassification,
   classifyGainType,
   filterDateKeysByLeakSite,
   getLeakSiteOptions,
+  normalizeLeakSites,
   getCanonicalModelKey,
   getHistoryModelId,
   hasAudienceConversionStats,
@@ -60,6 +63,7 @@ test("collects users present only in marked leak days", () => {
   const dailyByDate = {
     "2026-12-03": {
       leakFlagged: false,
+      presenceSnapshotStatus: "complete",
       presentUsersSnapshot: [{ name: "Ana" }],
     },
     "2026-12-04": {
@@ -108,20 +112,131 @@ test("collects users present only in marked leak days", () => {
   assert.equal(summary.leakPresenceUsers[2].name, "Caio");
 });
 
+test("compares presence on a selected site's leak days with other period dates", () => {
+  const allDateKeys = ["2026-12-03", "2026-12-04", "2026-12-05"];
+  const dailyByDate = {
+    "2026-12-03": {
+      presenceSnapshotStatus: "complete",
+      presentUsersSnapshot: [{ name: "Ana" }],
+    },
+    "2026-12-04": {
+      leakFlagged: true,
+      leakSite: "Onscreens",
+      presentUsersSnapshot: [
+        { name: "Ana" },
+        { name: "Bia" },
+        { name: "QuietUser", tokens: 0, messages: 0 },
+        { name: "PartialUser", tokens: 0 },
+      ],
+    },
+    "2026-12-05": {
+      leakFlagged: true,
+      leakSite: "Forum",
+      presenceSnapshotStatus: "complete",
+      presentUsersSnapshot: [{ name: "Ana" }],
+    },
+  };
+  const summary = buildPeriodReportSummary({
+    modelId: "model",
+    start: allDateKeys[0],
+    end: allDateKeys[2],
+    dateKeys: ["2026-12-04"],
+    allDateKeys,
+    dailyByDate,
+    selectedLeakSite: "onscreens",
+  });
+  const ana = summary.leakPresenceUsers.find((user) => user.name === "Ana");
+  const bia = summary.leakPresenceUsers.find((user) => user.name === "Bia");
+  const quietUser = summary.leakPresenceUsers.find((user) => user.name === "QuietUser");
+  const partialUser = summary.leakPresenceUsers.find((user) => user.name === "PartialUser");
+
+  assert.deepEqual(ana.markedDays, ["2026-12-04"]);
+  assert.deepEqual(ana.otherSiteIncidentDays, ["2026-12-05"]);
+  assert.deepEqual(ana.otherSiteIncidentSitesByDate["2026-12-05"], ["Forum"]);
+  assert.deepEqual(ana.unmarkedDays, ["2026-12-03"]);
+  assert.equal(ana.outsideSelectedLeakDayCount, 2);
+  assert.equal(ana.outsideSelectedLeakDaysWithCompletePresence, 2);
+  assert.deepEqual(bia.otherSiteIncidentDays, []);
+  assert.deepEqual(bia.unmarkedDays, []);
+  assert.equal(bia.outsideSelectedLeakDaysWithCompletePresence, 2);
+  assert.equal(quietUser.tokensDaysRecorded, 1);
+  assert.equal(quietUser.messagesDaysRecorded, 1);
+  assert.equal(partialUser.tokensDaysRecorded, 1);
+  assert.equal(partialUser.messagesDaysRecorded, 0);
+});
+
+test("does not treat legacy or partial presence snapshots as complete coverage", () => {
+  const dateKeys = ["2026-12-01", "2026-12-02", "2026-12-03"];
+  const summary = buildPeriodReportSummary({
+    modelId: "model",
+    start: dateKeys[0],
+    end: dateKeys[2],
+    dateKeys: [dateKeys[2]],
+    allDateKeys: dateKeys,
+    selectedLeakSite: "sample-site",
+    dailyByDate: {
+      [dateKeys[0]]: {
+        presentUsersSnapshot: [],
+      },
+      [dateKeys[1]]: {
+        presenceSnapshotStatus: "partial",
+        presentUsersSnapshot: [],
+      },
+      [dateKeys[2]]: {
+        leakFlagged: true,
+        leakSite: "sample-site",
+        presenceSnapshotStatus: "complete",
+        presentUsersSnapshot: [{ name: "fixture-unverified-user" }],
+      },
+    },
+  });
+  const user = summary.leakPresenceUsers[0];
+
+  assert.deepEqual(summary.unmarkedDayCoverage, {
+    total: 2,
+    complete: 0,
+    partial: 1,
+    unknown: 1,
+    missing: 0,
+  });
+  assert.deepEqual(user.unmarkedDays, []);
+  assert.equal(user.unmarkedDaysWithCompletePresence, 0);
+  assert.equal(user.unmarkedDaysWithPartialPresence, 1);
+  assert.equal(user.unmarkedDaysWithUnknownPresence, 1);
+});
+
 test("collects and filters marked incident days by site case-insensitively", () => {
   const dateKeys = ["2026-12-04", "2026-12-05", "2026-12-06"];
   const dailyByDate = {
-    "2026-12-04": { leakFlagged: true, leakSite: "Onscreens" },
+    "2026-12-04": { leakFlagged: true, leakSites: ["Onscreens", "Forum"] },
     "2026-12-05": { leakFlagged: true, leakSite: "Stripchat" },
     "2026-12-06": { leakFlagged: false, leakSite: "Onscreens" },
   };
 
-  assert.deepEqual(getLeakSiteOptions(dateKeys, dailyByDate), ["Onscreens", "Stripchat"]);
+  assert.deepEqual(
+    getLeakSiteOptions(dateKeys, dailyByDate),
+    ["Forum", "Onscreens", "Stripchat"],
+  );
   assert.deepEqual(
     filterDateKeysByLeakSite(dateKeys, dailyByDate, "onscreens"),
     ["2026-12-04"],
   );
+  assert.deepEqual(
+    filterDateKeysByLeakSite(dateKeys, dailyByDate, "forum"),
+    ["2026-12-04"],
+  );
+  assert.deepEqual(normalizeLeakSites("Site A, Site B; site a"), ["Site A", "Site B"]);
+  assert.deepEqual(getLeakSites({ leakSite: "Site A, Site B" }), ["Site A", "Site B"]);
   assert.deepEqual(filterDateKeysByLeakSite(dateKeys, dailyByDate, ""), dateKeys);
+});
+
+test("classifies automatic behavior signals by strength and recurrence", () => {
+  assert.equal(getPeriodBehaviorClassification(1, 80), "Sinal combinado (pontual)");
+  assert.equal(getPeriodBehaviorClassification(1, 35), "Sinal combinado (pontual)");
+  assert.equal(getPeriodBehaviorClassification(1, 20), "Sinal pontual");
+  assert.equal(getPeriodBehaviorClassification(2, 50), "Repetido");
+  assert.equal(getPeriodBehaviorClassification(3, 50), "Recorrente");
+  assert.equal(getPeriodBehaviorClassification(5, 50), "Recorrência alta");
 });
 
 test("counts unique daily show starts by type, excluding minutes, ends, and ticket purchases", () => {
@@ -1896,7 +2011,8 @@ test("aggregates period metrics, hourly bars, weekdays, users, and leagues", () 
       },
       suspectBots: [{
         username: "Suspect",
-        suspicionScore: 8,
+        suspicionScore: 25,
+        scoreVersion: 2,
         suspicionLevel: "Alto",
         league: "Prata",
       }],
@@ -2023,15 +2139,11 @@ test("aggregates period metrics, hourly bars, weekdays, users, and leagues", () 
     tips: 3,
     days: 2,
   });
-  assert.deepEqual(summary.suspectRows[0], {
-    username: "Suspect",
-    days: 2,
-    suspicionScore: 8,
-    suspicionLevel: "Alto",
-    league: "Prata",
-    messages: 0,
-    tokens: 0,
-  });
+  assert.equal(summary.suspectRows[0].username, "Suspect");
+  assert.equal(summary.suspectRows[0].days, 2);
+  assert.equal(summary.suspectRows[0].suspicionScore, 25);
+  assert.equal(summary.suspectRows[0].scoreVersion, 2);
+  assert.equal(summary.suspectRows[0].periodClassification, "Repetido");
   assert.equal(summary.mutedRows[0].days, 2);
   assert.equal(summary.moderationLogCount, 2);
   assert.equal(summary.moderationSuccessCount, 1);
@@ -2159,8 +2271,10 @@ test("keeps period summary metrics safe when no history exists", () => {
       timeInRoomMinutes: 45,
       messages: 0,
       tokens: 0,
-      suspicionScore: 50,
-      suspicionLevel: "Alto (Nome genérico ou numérico)",
+      suspicionScore: 35,
+      scoreVersion: 2,
+      signals: ["generic-name-pattern", "prolonged-inactivity"],
+      suspicionLevel: "Padrão de nome + permanência prolongada sem atividade",
       consecutiveDays: 2,
     };
     const daily = mergeDailyReportBuckets([{ behavioralAlerts: [alert] }]);
@@ -2181,13 +2295,105 @@ test("keeps period summary metrics safe when no history exists", () => {
     assert.deepEqual(summary.behavioralRows, [{
       username: "KnownSilverUser",
       days: 1,
-      suspicionScore: 50,
-      suspicionLevel: "Alto (Nome genérico ou numérico)",
+      suspicionScore: 35,
+      scoreVersion: 2,
+      legacySuspicionScore: 0,
+      manualClassification: "",
+      periodClassification: "Sinal combinado (pontual)",
+      suspicionLevel: "Padrão de nome + permanência prolongada sem atividade",
       league: "silver (Nível 15)",
       timeInRoomMinutes: 45,
       consecutiveDays: 2,
+      dateDetails: [{
+        dateKey,
+        suspicionLevel: "Padrão de nome + permanência prolongada sem atividade",
+        suspicionScore: 35,
+        scoreVersion: 2,
+        timeInRoomMinutes: 45,
+        messages: 0,
+        tokens: 0,
+        syncExits: 0,
+        syncReturns: 0,
+        signals: ["generic-name-pattern", "prolonged-inactivity"],
+        observedAt: 0,
+        publishedAt: 0,
+      }],
     }]);
     assert.equal(summary.behavioralBars[0].value, 1);
+  });
+
+  test("classifies repeated automatic signals by distinct days in the selected period", () => {
+    const dateKeys = ["2026-12-01", "2026-12-02", "2026-12-03"];
+    const dailyByDate = Object.fromEntries(dateKeys.map((dateKey) => [
+      dateKey,
+      {
+        behavioralAlerts: [{
+          username: "RecurringUser",
+          suspicionScore: 35,
+          scoreVersion: 2,
+          suspicionLevel: "Alto (Nome genérico ou numérico)",
+          timeInRoomMinutes: 40,
+        }],
+      },
+    ]));
+    const summary = buildPeriodReportSummary({
+      modelId: "model",
+      modelEntries: [],
+      start: dateKeys[0],
+      end: dateKeys[dateKeys.length - 1],
+      dateKeys,
+      dailyByDate,
+    });
+
+    assert.equal(summary.behavioralRows[0].days, 3);
+    assert.equal(summary.behavioralRows[0].periodClassification, "Recorrente");
+    assert.equal(summary.behavioralRows[0].suspicionScore, 35);
+  });
+
+  test("keeps whitelist last and prioritizes blacklist without changing scores", () => {
+    const dateKeys = ["2026-12-01", "2026-12-02"];
+    const dailyByDate = Object.fromEntries(dateKeys.map((dateKey) => [
+      dateKey,
+      {
+        suspectBots: [
+          { username: "TrustedBot", suspicionScore: 40, scoreVersion: 2, suspicionLevel: "Sinal combinado" },
+          { username: "ListedBot", suspicionScore: 35, scoreVersion: 2, suspicionLevel: "Sinal combinado" },
+          { username: "OtherBot", suspicionScore: 30, scoreVersion: 2, suspicionLevel: "Sinal combinado" },
+        ],
+        behavioralAlerts: [
+          { username: "TrustedUser", suspicionScore: 40, scoreVersion: 2, suspicionLevel: "Sinal combinado" },
+          { username: "ListedUser", suspicionScore: 35, scoreVersion: 2, suspicionLevel: "Sinal combinado" },
+          { username: "OtherUser", suspicionScore: 30, scoreVersion: 2, suspicionLevel: "Sinal combinado" },
+        ],
+      },
+    ]));
+    const summary = buildPeriodReportSummary({
+      modelId: "model",
+      start: dateKeys[0],
+      end: dateKeys[1],
+      dateKeys,
+      dailyByDate,
+      userClassifications: {
+        "user:trustedbot": { username: "TrustedBot", classification: "whitelist" },
+        "user:trusteduser": { username: "TrustedUser", classification: "whitelist" },
+        "user:listedbot": { username: "ListedBot", classification: "blacklist" },
+        "user:listeduser": { username: "ListedUser", classification: "blacklist" },
+      },
+    });
+
+    assert.deepEqual(
+      summary.suspectRows.map((row) => [row.username, row.manualClassification]),
+      [["ListedBot", "blacklist"], ["OtherBot", ""], ["TrustedBot", "whitelist"]],
+    );
+    assert.deepEqual(
+      summary.behavioralRows.map((row) => [row.username, row.manualClassification]),
+      [["ListedUser", "blacklist"], ["OtherUser", ""], ["TrustedUser", "whitelist"]],
+    );
+    assert.equal(summary.suspectRows[0].suspicionScore, 35);
+    assert.equal(summary.behavioralRows[0].suspicionScore, 35);
+    assert.equal(summary.behavioralRows[0].periodClassification, "Repetido");
+    assert.deepEqual(summary.suspectBars.map((bar) => bar.value), [3, 3]);
+    assert.deepEqual(summary.behavioralBars.map((bar) => bar.value), [3, 3]);
   });
 
   assert.equal(summary.modelName, "model-a");
